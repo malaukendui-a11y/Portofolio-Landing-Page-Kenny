@@ -118,6 +118,8 @@ const id = {
     roleLabel: 'Peran',
     stackLabel: 'Teknologi',
     openScreenshots: 'Buka tangkapan layar {title}',
+    videoPause: 'Jeda video',
+    videoPlay: 'Putar video',
     status: {
       live: 'Live',
       'in-qa': 'Tahap QA',

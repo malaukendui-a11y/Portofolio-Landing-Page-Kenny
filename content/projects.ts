@@ -25,6 +25,22 @@ export interface ProjectImage {
   alt: { en: string; id: string }
 }
 
+/**
+ * A short muted loop shown in place of the cover image (DECISIONS 2026-11-28, cover video: promo). The
+ * images stay the lightbox gallery. Files under /public; the poster is a still from the loop (the
+ * laptop and phone on the live hero), so the card shows the site before the loop starts.
+ */
+export interface ProjectVideo {
+  /** H.264, no audio, 1600 × 900, for windows from 1024 px. */
+  src: string
+  /** The same loop at 960 × 540, for narrower windows. */
+  srcSmall: string
+  /** A still from the loop (WebP), a lazy `next/image` under the video: before playback and whenever it does not play. */
+  poster: string
+  width: number
+  height: number
+}
+
 export interface Project {
   id: ProjectId
   kind: 'product' | 'research'
@@ -52,6 +68,8 @@ export interface Project {
    * caption). The first is the card's cover. Empty until the owner provides them (PRD §12.1).
    */
   images: readonly ProjectImage[]
+  /** Optional cover loop; only shown when the project also has images (they stay the gallery). */
+  video?: ProjectVideo
 }
 
 export const projects: readonly Project[] = [
@@ -151,6 +169,15 @@ export const projects: readonly Project[] = [
         },
       },
     ],
+    // A 30 s promo of this site on laptop, tablet and phone mockups, made from footage of its
+    // production build (docs/DECISIONS.md, 2026-11-28 cover video: promo).
+    video: {
+      src: '/videos/portfolio-promo-1600.mp4',
+      srcSmall: '/videos/portfolio-promo-960.mp4',
+      poster: '/images/projects/portfolio-promo-poster.webp',
+      width: 1600,
+      height: 900,
+    },
   },
   {
     id: 'trading-compass',

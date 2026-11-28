@@ -8,6 +8,7 @@ import { refreshScrollTriggers } from '@/lib/motion'
 import { useStackedCards } from '@/lib/useStackedCards'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
+import { CoverVideo } from '@/components/ui/CoverVideo'
 import { useLightbox, type LightboxItem } from '@/components/ui/Lightbox'
 import { Section } from '@/components/ui/Section'
 import { SectionLabel } from '@/components/ui/SectionLabel'
@@ -23,6 +24,10 @@ import { ArrowUpRightIcon, FileTextIcon } from '@/components/ui/icons'
  * A stuck card must fit below its sticky top, or its bottom never shows (motion.spec TC-092).
  * CTAs come only from ctasFor; lightbox-backed ones render as real buttons.
  */
+
+/** The cover image's (and a cover video's still's) rendered width per layout. */
+const COVER_SIZES = '(min-width: 1280px) 55vw, (min-width: 1024px) 35vw, 100vw'
+
 export function Projects() {
   const { t, lang } = useLang()
   const { open, lightbox } = useLightbox()
@@ -60,22 +65,35 @@ export function Projects() {
             >
               {hasImages && (
                 <div className="lg:col-span-5 xl:col-span-7">
-                  <button
-                    type="button"
-                    onClick={(event) => open(gallery, 0, event.currentTarget)}
-                    aria-label={t.projects.openScreenshots.replace('{title}', copy.title)}
-                    className="block w-full overflow-hidden rounded-image border border-ink-700"
-                  >
-                    <Image
-                      src={cover.src}
-                      width={cover.width}
-                      height={cover.height}
-                      alt={cover.alt[lang]}
-                      sizes="(min-width: 1280px) 55vw, (min-width: 1024px) 35vw, 100vw"
-                      onLoad={refreshScrollTriggers}
-                      className="h-auto w-full"
+                  {project.video ? (
+                    <CoverVideo
+                      video={project.video}
+                      sizes={COVER_SIZES}
+                      button={{
+                        onClick: (event) => open(gallery, 0, event.currentTarget),
+                        'aria-label': t.projects.openScreenshots.replace('{title}', copy.title),
+                        className:
+                          'block w-full overflow-hidden rounded-image border border-ink-700',
+                      }}
                     />
-                  </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={(event) => open(gallery, 0, event.currentTarget)}
+                      aria-label={t.projects.openScreenshots.replace('{title}', copy.title)}
+                      className="block w-full overflow-hidden rounded-image border border-ink-700"
+                    >
+                      <Image
+                        src={cover.src}
+                        width={cover.width}
+                        height={cover.height}
+                        alt={cover.alt[lang]}
+                        sizes={COVER_SIZES}
+                        onLoad={refreshScrollTriggers}
+                        className="h-auto w-full"
+                      />
+                    </button>
+                  )}
                 </div>
               )}
 

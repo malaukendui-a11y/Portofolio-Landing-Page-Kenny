@@ -125,6 +125,24 @@ export function useCapabilities(): Capabilities {
   return useSyncExternalStore(subscribe, snapshot, () => OFF)
 }
 
+function subscribeSaveData(onChange: () => void): () => void {
+  const network = connection()
+  network?.addEventListener?.('change', onChange)
+  return () => network?.removeEventListener?.('change', onChange)
+}
+
+/**
+ * True while the visitor asks for reduced data (`navigator.connection.saveData`, Chromium only;
+ * other engines have no such signal, so false). False on the server and during hydration.
+ */
+export function useSaveData(): boolean {
+  return useSyncExternalStore(
+    subscribeSaveData,
+    () => connection()?.saveData === true,
+    () => false,
+  )
+}
+
 const noSubscription = () => () => {}
 
 /** False on the server and during hydration, true afterwards. */

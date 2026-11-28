@@ -13,6 +13,8 @@
  *   never lays out and the 3D falls back (owner decision, docs/DECISIONS.md 2026-11-13).
  * - worker-src blob: that worker itself. connect-src 'self': the ticker-font fetch and Next's
  *   prefetches (troika's CDN fallback-font lookup stays blocked, as it should).
+ * - media-src 'self': the portfolio card's cover video, a same-origin file under /videos (DECISIONS
+ *   2026-11-28, cover video: promo); 'none' until then, when the site had no media.
  * - 'unsafe-eval' only under `next dev` (React's dev tooling), never in a build.
  * - No upgrade-insecure-requests: WebKit applies it to http://localhost too, so on `next start` every
  *   script, stylesheet and font went to https://localhost and failed (measured with Playwright's
@@ -40,7 +42,7 @@ export function contentSecurityPolicy(development: boolean): string {
     "connect-src 'self'",
     "worker-src 'self' blob:",
     "manifest-src 'self'",
-    "media-src 'none'",
+    "media-src 'self'",
     "object-src 'none'",
     "frame-src 'none'",
     "base-uri 'self'",
