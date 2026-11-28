@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import type { ProjectVideo } from '@/content/projects'
 import { useLang } from '@/lib/i18n'
+import { useSaveData } from '@/lib/useCapabilities'
 import { useReducedMotion } from '@/lib/useReducedMotion'
 import { PauseIcon, PlayIcon } from '@/components/ui/icons'
 
@@ -13,7 +14,10 @@ import { PauseIcon, PlayIcon } from '@/components/ui/icons'
  * while on screen and the tab is visible. It moves for more than five seconds, so it has its own
  * Pause / Play button on the cover's corner (WCAG 2.2.2, as the logo rows): an icon in a 44 px
  * circle, named by `aria-label`, so it hides as little of the picture as it can. Under reduced motion it never
- * plays: the poster, a still from the loop, stands in and the button is not shown.
+ * plays: the poster, a still from the loop, stands in and the button is not shown. Under Save-Data
+ * (`navigator.connection.saveData`) it does not start on its own either: the poster stays and the
+ * button offers "Play video" (`aria-pressed` true) until the visitor chooses (DECISIONS 2026-11-28,
+ * cover video: data saver).
  */
 export function CoverVideo({
   video,
@@ -25,7 +29,10 @@ export function CoverVideo({
 }) {
   const { t } = useLang()
   const reduced = useReducedMotion()
-  const [paused, setPaused] = useState(false)
+  const saveData = useSaveData()
+  // The visitor's own choice; until they make one, Save-Data decides (paused) and otherwise it plays.
+  const [choice, setChoice] = useState<boolean | null>(null)
+  const paused = choice ?? saveData
   const [idle, setIdle] = useState(true)
   const rootRef = useRef<HTMLDivElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -93,7 +100,7 @@ export function CoverVideo({
           aria-pressed={paused}
           aria-label={paused ? t.projects.videoPlay : t.projects.videoPause}
           title={paused ? t.projects.videoPlay : t.projects.videoPause}
-          onClick={() => setPaused(!paused)}
+          onClick={() => setChoice(!paused)}
           className="absolute right-3 bottom-3 inline-flex size-11 items-center justify-center rounded-pill border border-hairline bg-ink-900/80 text-fg backdrop-blur-sm transition-colors duration-fast ease-out hover:border-fg-muted"
         >
           {paused ? <PlayIcon size={14} /> : <PauseIcon size={14} />}

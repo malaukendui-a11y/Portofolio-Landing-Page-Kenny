@@ -1,6 +1,7 @@
 // TC-137: the "This portfolio" card's cover video (docs/DECISIONS.md, 2026-11-28 cover video: promo).
 // A muted loop inside the cover button: it loads nothing until it plays, plays only on screen,
-// has a Pause / Play button (WCAG 2.2.2) and stays on its poster under reduced motion. The cover
+// has a Pause / Play button (WCAG 2.2.2), stays on its poster under reduced motion, and under
+// Save-Data waits on its poster with the button offering Play (DECISIONS 2026-11-28). The cover
 // still opens the gallery. A browser build without an H.264 decoder (some open-source Chromium
 // builds) keeps the poster, so "it plays" is asserted only where the engine says it can.
 import { statSync } from 'node:fs'
@@ -19,6 +20,27 @@ function card(page: Page, copy: typeof en | typeof id = en) {
   return page.locator('#work article').filter({
     has: page.getByRole('heading', { name: copy.projects.items.portfolio.title, exact: true }),
   })
+}
+
+/**
+ * The fixture's default page asks for Save-Data (it keeps the 3D off), and under Save-Data the loop
+ * waits for the visitor (TC-137, data saver). Tests of the playing loop drop that request with the
+ * fixture's `three` option and keep the static lens another way: a software renderer name, which
+ * the capability gate refuses (as TC-074 does), in every engine.
+ */
+const WITHOUT_SAVE_DATA = {
+  three: true,
+  webglRenderer:
+    'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)',
+}
+
+/** Whether this engine decodes the H.264 files; recorded on the test so a run shows which branch ran. */
+async function h264(page: Page): Promise<boolean> {
+  const playable = await page.evaluate(
+    () => document.createElement('video').canPlayType('video/mp4; codecs="avc1.640028"') !== '',
+  )
+  test.info().annotations.push({ type: 'h264', description: playable ? 'playable' : 'poster-only' })
+  return playable
 }
 
 function videoRequests(page: Page): string[] {
@@ -44,79 +66,110 @@ test('the files exist, are served as video and stay within their budget', async 
   }
 })
 
-test('the cover is a muted, silent loop that loads nothing before the card is on screen', async ({
+test.describe('without Save-Data', () => {
+  test.use(WITHOUT_SAVE_DATA)
+
+  test('the cover is a muted, silent loop that loads nothing before the card is on screen', async ({
+    page,
+  }) => {
+    const requested = videoRequests(page)
+    await page.goto('/')
+    const cover = card(page).getByRole('button', {
+      name: en.projects.openScreenshots.replace('{title}', en.projects.items.portfolio.title),
+    })
+    const element = cover.locator('video')
+    await expect(element).toHaveAttribute('poster', video.poster)
+    await expect(element).toHaveAttribute('preload', 'none')
+    await expect(element).toHaveAttribute('aria-hidden', 'true')
+    expect(
+      await element.evaluate((node: HTMLVideoElement) => ({
+        muted: node.muted,
+        loop: node.loop,
+        inline: node.playsInline,
+        controls: node.controls,
+      })),
+    ).toEqual({ muted: true, loop: true, inline: true, controls: false })
+    expect(
+      await element.locator('source').evaluateAll((nodes) =>
+        nodes.map((node) => ({
+          src: node.getAttribute('src'),
+          media: node.getAttribute('media'),
+          type: node.getAttribute('type'),
+        })),
+      ),
+    ).toEqual([
+      { src: video.src, media: '(min-width: 1024px)', type: 'video/mp4' },
+      { src: video.srcSmall, media: null, type: 'video/mp4' },
+    ])
+    // At the top of the page the card is far below the fold: no video byte has been asked for.
+    await page.waitForTimeout(500)
+    expect(requested).toEqual([])
+
+    await cover.scrollIntoViewIfNeeded()
+    if (await h264(page)) {
+      await expect
+        .poll(() =>
+          element.evaluate((node: HTMLVideoElement) => !node.paused && node.currentTime > 0),
+        )
+        .toBe(true)
+      const wide = (page.viewportSize()?.width ?? 0) >= 1024
+      expect(requested.some((url) => url.endsWith(wide ? video.src : video.srcSmall))).toBe(true)
+    }
+  })
+
+  test('Pause / Play stops and restarts the loop, in both languages', async ({ page }) => {
+    await page.goto('/')
+    for (const copy of [en, id]) {
+      if (copy === id) await selectLang(page, 'ID')
+      const element = card(page, copy).locator('video')
+      const pause = card(page, copy).getByRole('button', {
+        name: copy.projects.videoPause,
+        exact: true,
+      })
+      await pause.scrollIntoViewIfNeeded()
+      await expect(pause).toHaveAttribute('aria-pressed', 'false')
+      await pause.click()
+      const play = card(page, copy).getByRole('button', {
+        name: copy.projects.videoPlay,
+        exact: true,
+      })
+      await expect(play).toHaveAttribute('aria-pressed', 'true')
+      await expect(element).toHaveAttribute('data-paused', 'true')
+      expect(await element.evaluate((node: HTMLVideoElement) => node.paused)).toBe(true)
+      await play.click()
+      await expect(pause).toHaveAttribute('aria-pressed', 'false')
+      await expect(element).not.toHaveAttribute('data-paused')
+    }
+  })
+})
+
+test('under Save-Data the loop waits on its poster until the visitor presses Play', async ({
   page,
 }) => {
+  // The fixture's default page asks for Save-Data (Chromium's NetworkInformation, or a stand-in
+  // `navigator.connection` where the engine has none).
   const requested = videoRequests(page)
   await page.goto('/')
-  const cover = card(page).getByRole('button', {
-    name: en.projects.openScreenshots.replace('{title}', en.projects.items.portfolio.title),
-  })
-  const element = cover.locator('video')
-  await expect(element).toHaveAttribute('poster', video.poster)
-  await expect(element).toHaveAttribute('preload', 'none')
-  await expect(element).toHaveAttribute('aria-hidden', 'true')
-  expect(
-    await element.evaluate((node: HTMLVideoElement) => ({
-      muted: node.muted,
-      loop: node.loop,
-      inline: node.playsInline,
-      controls: node.controls,
-    })),
-  ).toEqual({ muted: true, loop: true, inline: true, controls: false })
-  expect(
-    await element.locator('source').evaluateAll((nodes) =>
-      nodes.map((node) => ({
-        src: node.getAttribute('src'),
-        media: node.getAttribute('media'),
-        type: node.getAttribute('type'),
-      })),
-    ),
-  ).toEqual([
-    { src: video.src, media: '(min-width: 1024px)', type: 'video/mp4' },
-    { src: video.srcSmall, media: null, type: 'video/mp4' },
-  ])
-  // At the top of the page the card is far below the fold: no video byte has been asked for.
-  await page.waitForTimeout(500)
+  const element = card(page).locator('video')
+  await element.scrollIntoViewIfNeeded()
+  const play = card(page).getByRole('button', { name: en.projects.videoPlay, exact: true })
+  await expect(play).toHaveAttribute('aria-pressed', 'true')
+  await expect(element).toHaveAttribute('data-paused', 'true')
+  await page.waitForTimeout(800)
+  expect(await element.evaluate((node: HTMLVideoElement) => node.paused)).toBe(true)
   expect(requested).toEqual([])
 
-  await cover.scrollIntoViewIfNeeded()
-  const playable = await element.evaluate(
-    (node: HTMLVideoElement) => node.canPlayType('video/mp4; codecs="avc1.640028"') !== '',
-  )
-  if (playable) {
+  await play.click()
+  const pause = card(page).getByRole('button', { name: en.projects.videoPause, exact: true })
+  await expect(pause).toHaveAttribute('aria-pressed', 'false')
+  await expect(element).not.toHaveAttribute('data-paused')
+  if (await h264(page)) {
     await expect
       .poll(() =>
         element.evaluate((node: HTMLVideoElement) => !node.paused && node.currentTime > 0),
       )
       .toBe(true)
-    const wide = (page.viewportSize()?.width ?? 0) >= 1024
-    expect(requested.some((url) => url.endsWith(wide ? video.src : video.srcSmall))).toBe(true)
-  }
-})
-
-test('Pause / Play stops and restarts the loop, in both languages', async ({ page }) => {
-  await page.goto('/')
-  for (const copy of [en, id]) {
-    if (copy === id) await selectLang(page, 'ID')
-    const element = card(page, copy).locator('video')
-    const pause = card(page, copy).getByRole('button', {
-      name: copy.projects.videoPause,
-      exact: true,
-    })
-    await pause.scrollIntoViewIfNeeded()
-    await expect(pause).toHaveAttribute('aria-pressed', 'false')
-    await pause.click()
-    const play = card(page, copy).getByRole('button', {
-      name: copy.projects.videoPlay,
-      exact: true,
-    })
-    await expect(play).toHaveAttribute('aria-pressed', 'true')
-    await expect(element).toHaveAttribute('data-paused', 'true')
-    expect(await element.evaluate((node: HTMLVideoElement) => node.paused)).toBe(true)
-    await play.click()
-    await expect(pause).toHaveAttribute('aria-pressed', 'false')
-    await expect(element).not.toHaveAttribute('data-paused')
+    expect(requested.length).toBeGreaterThan(0)
   }
 })
 
