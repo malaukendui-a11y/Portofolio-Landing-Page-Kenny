@@ -50,6 +50,21 @@ function playing(element: Locator): Promise<boolean> {
   return element.evaluate((node: HTMLVideoElement) => !node.paused && node.currentTime > 0)
 }
 
+/**
+ * Nothing fetched, in a way every engine reports: no <source> yet, so no URL chosen and no data.
+ * Request events alone are not enough: Playwright's WebKit does its media networking outside them
+ * (and on Windows loads a `preload="none"` file at page load, which is why the sources come late).
+ */
+async function expectUntouched(element: Locator) {
+  expect(
+    await element.evaluate((node: HTMLVideoElement) => ({
+      sources: node.querySelectorAll('source').length,
+      currentSrc: node.currentSrc,
+      readyState: node.readyState,
+    })),
+  ).toEqual({ sources: 0, currentSrc: '', readyState: 0 })
+}
+
 function videoRequests(page: Page): string[] {
   const urls: string[] = []
   page.on('request', (request) => {
@@ -92,10 +107,19 @@ test.describe('without Save-Data', () => {
       await element.evaluate((node: HTMLVideoElement) => ({
         muted: node.muted,
         loop: node.loop,
-        inline: node.playsInline,
+        // The attribute iOS reads; Firefox has no `playsInline` property.
+        inline: node.hasAttribute('playsinline'),
         controls: node.controls,
       })),
     ).toEqual({ muted: true, loop: true, inline: true, controls: false })
+    // At the top of the page the card is far below the fold: no video byte has been asked for.
+    await page.waitForTimeout(500)
+    await expectUntouched(element)
+    expect(requested).toEqual([])
+
+    await cover.scrollIntoViewIfNeeded()
+    // On screen the sources appear, 1600 for windows from 1024 px, then 960.
+    await expect(element.locator('source')).toHaveCount(2)
     expect(
       await element.locator('source').evaluateAll((nodes) =>
         nodes.map((node) => ({
@@ -108,19 +132,13 @@ test.describe('without Save-Data', () => {
       { src: video.src, media: '(min-width: 1024px)', type: 'video/mp4' },
       { src: video.srcSmall, media: null, type: 'video/mp4' },
     ])
-    // At the top of the page the card is far below the fold: no video byte has been asked for.
-    await page.waitForTimeout(500)
-    expect(requested).toEqual([])
-
-    await cover.scrollIntoViewIfNeeded()
     if (await h264(page)) {
-      await expect
-        .poll(() =>
-          element.evaluate((node: HTMLVideoElement) => !node.paused && node.currentTime > 0),
-        )
-        .toBe(true)
+      await expect.poll(() => playing(element)).toBe(true)
+      // The file for this width is the one playing (every engine reports it; not all report requests).
       const wide = (page.viewportSize()?.width ?? 0) >= 1024
-      expect(requested.some((url) => url.endsWith(wide ? video.src : video.srcSmall))).toBe(true)
+      expect(
+        new URL(await element.evaluate((node: HTMLVideoElement) => node.currentSrc)).pathname,
+      ).toBe(wide ? video.src : video.srcSmall)
     }
   })
 
@@ -193,6 +211,7 @@ test('under Save-Data the loop waits on its poster until the visitor presses Pla
   await expect(element).toHaveAttribute('data-paused', 'true')
   await page.waitForTimeout(800)
   expect(await element.evaluate((node: HTMLVideoElement) => node.paused)).toBe(true)
+  await expectUntouched(element)
   expect(requested).toEqual([])
 
   await play.click()
@@ -200,12 +219,8 @@ test('under Save-Data the loop waits on its poster until the visitor presses Pla
   await expect(pause).toHaveAttribute('aria-pressed', 'false')
   await expect(element).not.toHaveAttribute('data-paused')
   if (await h264(page)) {
-    await expect
-      .poll(() =>
-        element.evaluate((node: HTMLVideoElement) => !node.paused && node.currentTime > 0),
-      )
-      .toBe(true)
-    expect(requested.length).toBeGreaterThan(0)
+    await expect.poll(() => playing(element)).toBe(true)
+    expect(await element.evaluate((node: HTMLVideoElement) => node.currentSrc)).not.toBe('')
   }
 })
 
@@ -236,6 +251,7 @@ test.describe('under reduced motion', () => {
     await element.scrollIntoViewIfNeeded()
     await page.waitForTimeout(800)
     expect(await element.evaluate((node: HTMLVideoElement) => node.paused)).toBe(true)
+    await expectUntouched(element)
     // No toggle under either name.
     await expect(card(page).locator('button[aria-pressed]')).toHaveCount(0)
     expect(requested).toEqual([])

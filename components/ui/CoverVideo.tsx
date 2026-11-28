@@ -10,7 +10,8 @@ import { PauseIcon, PlayIcon } from '@/components/ui/icons'
 /**
  * A project card's cover loop (DECISIONS 2026-11-28, cover video: promo). The video sits inside the cover
  * button, so a click still opens the gallery; it is muted, has no controls and is `aria-hidden` (the
- * button carries the name). Nothing loads before it first plays (`preload="none"`), and it plays only
+ * button carries the name). Nothing loads before it first plays (its sources are rendered then, and
+ * `preload="none"`), and it plays only
  * while on screen and the tab is visible. It moves for more than five seconds, so it has its own
  * Pause / Play button on the cover's corner (WCAG 2.2.2, as the logo rows): an icon in a 44 px
  * circle, named by `aria-label`, so it hides as little of the picture as it can. Under reduced motion it never
@@ -36,6 +37,14 @@ export function CoverVideo({
   const [idle, setIdle] = useState(true)
   const rootRef = useRef<HTMLDivElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
+  const loadedRef = useRef(false)
+  const wantsPlay = !reduced && !paused && !idle
+  // The <source> children appear only once the loop first has to play, so no engine can fetch a byte
+  // before then: Playwright's Windows WebKit loads the whole file at page load despite
+  // `preload="none"` (DECISIONS 2026-11-28, cover video: sources on first play). Set during render
+  // (state from an earlier render), never reset: once fetched, the file stays.
+  const [armed, setArmed] = useState(false)
+  if (wantsPlay && !armed) setArmed(true)
 
   useEffect(() => {
     const root = rootRef.current
@@ -61,9 +70,15 @@ export function CoverVideo({
   useEffect(() => {
     const element = videoRef.current
     if (!element) return
-    if (reduced || paused || idle) {
-      element.pause()
+    if (!wantsPlay || !armed) {
+      if (!element.paused) element.pause()
       return
+    }
+    // The sources were just added: select one now (the spec does it on insertion; load() makes it
+    // certain in every engine). Once only, or the loop would restart from the start.
+    if (!loadedRef.current) {
+      loadedRef.current = true
+      element.load()
     }
     element.muted = true
     // A refused play (an autoplay policy, iOS Low Power Mode) leaves the poster showing: the button
@@ -71,7 +86,7 @@ export function CoverVideo({
     element.play().catch((error: unknown) => {
       if (error instanceof DOMException && error.name === 'NotAllowedError') setChoice(true)
     })
-  }, [reduced, paused, idle])
+  }, [wantsPlay, armed])
 
   return (
     <div ref={rootRef} className="relative">
@@ -93,8 +108,12 @@ export function CoverVideo({
           data-paused={paused || undefined}
           className="block h-auto w-full"
         >
-          <source src={video.src} type="video/mp4" media="(min-width: 1024px)" />
-          <source src={video.srcSmall} type="video/mp4" />
+          {armed && (
+            <>
+              <source src={video.src} type="video/mp4" media="(min-width: 1024px)" />
+              <source src={video.srcSmall} type="video/mp4" />
+            </>
+          )}
         </video>
       </button>
       {!reduced && (
