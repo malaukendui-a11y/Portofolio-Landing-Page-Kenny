@@ -5,7 +5,7 @@
 // still opens the gallery. A browser build without an H.264 decoder (some open-source Chromium
 // builds) keeps the poster, so "it plays" is asserted only where the engine says it can.
 import { statSync } from 'node:fs'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import en from '../../content/en'
 import id from '../../content/id'
@@ -39,8 +39,15 @@ async function h264(page: Page): Promise<boolean> {
   const playable = await page.evaluate(
     () => document.createElement('video').canPlayType('video/mp4; codecs="avc1.640028"') !== '',
   )
-  test.info().annotations.push({ type: 'h264', description: playable ? 'playable' : 'poster-only' })
+  const branch = playable ? 'playable' : 'poster-only'
+  test.info().annotations.push({ type: 'h264', description: branch })
+  console.log(`h264 (${test.info().project.name}): ${branch}`)
   return playable
+}
+
+/** Playing: not paused and the clock has moved. */
+function playing(element: Locator): Promise<boolean> {
+  return element.evaluate((node: HTMLVideoElement) => !node.paused && node.currentTime > 0)
 }
 
 function videoRequests(page: Page): string[] {
@@ -119,6 +126,7 @@ test.describe('without Save-Data', () => {
 
   test('Pause / Play stops and restarts the loop, in both languages', async ({ page }) => {
     await page.goto('/')
+    const decodes = await h264(page)
     for (const copy of [en, id]) {
       if (copy === id) await selectLang(page, 'ID')
       const element = card(page, copy).locator('video')
@@ -128,6 +136,7 @@ test.describe('without Save-Data', () => {
       })
       await pause.scrollIntoViewIfNeeded()
       await expect(pause).toHaveAttribute('aria-pressed', 'false')
+      if (decodes) await expect.poll(() => playing(element)).toBe(true)
       await pause.click()
       const play = card(page, copy).getByRole('button', {
         name: copy.projects.videoPlay,
@@ -136,10 +145,37 @@ test.describe('without Save-Data', () => {
       await expect(play).toHaveAttribute('aria-pressed', 'true')
       await expect(element).toHaveAttribute('data-paused', 'true')
       expect(await element.evaluate((node: HTMLVideoElement) => node.paused)).toBe(true)
+      if (decodes) {
+        // Stopped means the clock stands still, not only the flag.
+        const before = await element.evaluate((node: HTMLVideoElement) => node.currentTime)
+        await page.waitForTimeout(400)
+        expect(await element.evaluate((node: HTMLVideoElement) => node.currentTime)).toBe(before)
+      }
       await play.click()
       await expect(pause).toHaveAttribute('aria-pressed', 'false')
       await expect(element).not.toHaveAttribute('data-paused')
+      if (decodes) {
+        const resumed = await element.evaluate((node: HTMLVideoElement) => node.currentTime)
+        await expect
+          .poll(() => element.evaluate((node: HTMLVideoElement) => node.currentTime))
+          .toBeGreaterThan(resumed)
+      }
     }
+  })
+
+  test('a refused autoplay leaves the poster and the button offering Play', async ({ page }) => {
+    // What an autoplay policy (iOS Low Power Mode, Firefox's "Block audio and video") does.
+    await page.addInitScript(() => {
+      HTMLMediaElement.prototype.play = () =>
+        Promise.reject(new DOMException('autoplay refused', 'NotAllowedError'))
+    })
+    await page.goto('/')
+    const element = card(page).locator('video')
+    await element.scrollIntoViewIfNeeded()
+    await expect(
+      card(page).getByRole('button', { name: en.projects.videoPlay, exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    await expect(element).toHaveAttribute('data-paused', 'true')
   })
 })
 
@@ -190,7 +226,8 @@ test('the cover still opens the gallery of three boards', async ({ page }) => {
 })
 
 test.describe('under reduced motion', () => {
-  test.use({ reducedMotion: 'reduce' })
+  // Without Save-Data, so only reduced motion can keep it still (Save-Data alone would pause it).
+  test.use({ ...WITHOUT_SAVE_DATA, reducedMotion: 'reduce' })
 
   test('the poster stands still, with no Pause button and no download', async ({ page }) => {
     const requested = videoRequests(page)
@@ -199,9 +236,8 @@ test.describe('under reduced motion', () => {
     await element.scrollIntoViewIfNeeded()
     await page.waitForTimeout(800)
     expect(await element.evaluate((node: HTMLVideoElement) => node.paused)).toBe(true)
-    await expect(
-      card(page).getByRole('button', { name: en.projects.videoPause, exact: true }),
-    ).toHaveCount(0)
+    // No toggle under either name.
+    await expect(card(page).locator('button[aria-pressed]')).toHaveCount(0)
     expect(requested).toEqual([])
   })
 })

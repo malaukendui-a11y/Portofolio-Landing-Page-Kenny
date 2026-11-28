@@ -66,8 +66,11 @@ export function CoverVideo({
       return
     }
     element.muted = true
-    // A refused play (data saver, an autoplay policy) leaves the poster showing: nothing to do.
-    element.play().catch(() => {})
+    // A refused play (an autoplay policy, iOS Low Power Mode) leaves the poster showing: the button
+    // must then offer Play, not Pause. An AbortError is our own pause() interrupting it: ignore it.
+    element.play().catch((error: unknown) => {
+      if (error instanceof DOMException && error.name === 'NotAllowedError') setChoice(true)
+    })
   }, [reduced, paused, idle])
 
   return (
