@@ -35,7 +35,7 @@ export interface ProjectVideo {
   src: string
   /** The same loop at 960 × 540, for narrower windows. */
   srcSmall: string
-  /** A still from the loop (WebP): before playback and under reduced motion. */
+  /** A still from the loop (WebP), a lazy `next/image` under the video: before playback and whenever it does not play. */
   poster: string
   width: number
   height: number

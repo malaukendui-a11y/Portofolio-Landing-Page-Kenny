@@ -1,9 +1,9 @@
 // TC-137: the "This portfolio" card's cover video (docs/DECISIONS.md, 2026-11-28 cover video: promo).
 // A muted loop inside the cover button: it loads nothing until it plays, plays only on screen,
-// has a Pause / Play button (WCAG 2.2.2), stays on its poster under reduced motion, and under
-// Save-Data waits on its poster with the button offering Play (DECISIONS 2026-11-28). The cover
+// has a Pause / Play button (WCAG 2.2.2), stays on its still (a lazy image under it) under reduced motion, and under
+// Save-Data waits on its still with the button offering Play (DECISIONS 2026-11-28). The cover
 // still opens the gallery. A browser build without an H.264 decoder (some open-source Chromium
-// builds) keeps the poster, so "it plays" is asserted only where the engine says it can.
+// builds) keeps the still, so "it plays" is asserted only where the engine says it can.
 import { statSync } from 'node:fs'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures'
@@ -73,6 +73,26 @@ function videoRequests(page: Page): string[] {
   return urls
 }
 
+/** Requests for the still, direct or through `/_next/image` (an image: every engine reports it). */
+function stillRequests(page: Page): string[] {
+  const urls: string[] = []
+  page.on('request', (request) => {
+    if (decodeURIComponent(request.url()).includes(video.poster)) urls.push(request.url())
+  })
+  return urls
+}
+
+/** The still is what shows: the image has loaded and the video over it is still invisible. */
+async function expectStillShowing(page: Page) {
+  const still = card(page).locator('img[data-cover-still]')
+  await expect
+    .poll(() => still.evaluate((node: HTMLImageElement) => node.complete && node.naturalWidth > 0))
+    .toBe(true)
+  const element = card(page).locator('video')
+  await expect(element).not.toHaveAttribute('data-shown')
+  expect(await element.evaluate((node) => getComputedStyle(node).opacity)).toBe('0')
+}
+
 test('the files exist, are served as video and stay within their budget', async ({ request }) => {
   // Budgets: the desktop file under 3.5 MB, the small one under 2 MB, the poster under 80 KB.
   const budgets = [
@@ -95,12 +115,18 @@ test.describe('without Save-Data', () => {
     page,
   }) => {
     const requested = videoRequests(page)
+    const stills = stillRequests(page)
     await page.goto('/')
     const cover = card(page).getByRole('button', {
       name: en.projects.openScreenshots.replace('{title}', en.projects.items.portfolio.title),
     })
     const element = cover.locator('video')
-    await expect(element).toHaveAttribute('poster', video.poster)
+    // No `poster` attribute (browsers fetch one at page load): the still is a lazy, decorative image.
+    await expect(element).not.toHaveAttribute('poster')
+    const still = cover.locator('img[data-cover-still]')
+    await expect(still).toHaveAttribute('alt', '')
+    await expect(still).toHaveAttribute('loading', 'lazy')
+    expect(decodeURIComponent((await still.getAttribute('src')) ?? '')).toContain(video.poster)
     await expect(element).toHaveAttribute('preload', 'none')
     await expect(element).toHaveAttribute('aria-hidden', 'true')
     expect(
@@ -116,6 +142,10 @@ test.describe('without Save-Data', () => {
     await page.waitForTimeout(500)
     await expectUntouched(element)
     expect(requested).toEqual([])
+    // Nor the still: it loads near the card, not with the page.
+    expect(stills).toEqual([])
+    // Invisible until it plays, so no engine shows an empty or black box over the still.
+    expect(await element.evaluate((node) => getComputedStyle(node).opacity)).toBe('0')
 
     await cover.scrollIntoViewIfNeeded()
     // On screen the sources appear, 1600 for windows from 1024 px, then 960.
@@ -132,8 +162,12 @@ test.describe('without Save-Data', () => {
       { src: video.src, media: '(min-width: 1024px)', type: 'video/mp4' },
       { src: video.srcSmall, media: null, type: 'video/mp4' },
     ])
+    await expect.poll(() => stills.length).toBeGreaterThan(0)
     if (await h264(page)) {
       await expect.poll(() => playing(element)).toBe(true)
+      // Shown from its first `playing` event.
+      await expect(element).toHaveAttribute('data-shown', 'true')
+      await expect.poll(() => element.evaluate((node) => getComputedStyle(node).opacity)).toBe('1')
       // The file for this width is the one playing (every engine reports it; not all report requests).
       const wide = (page.viewportSize()?.width ?? 0) >= 1024
       expect(
@@ -181,7 +215,7 @@ test.describe('without Save-Data', () => {
     }
   })
 
-  test('a refused autoplay leaves the poster and the button offering Play', async ({ page }) => {
+  test('a refused autoplay leaves the still and the button offering Play', async ({ page }) => {
     // What an autoplay policy (iOS Low Power Mode, Firefox's "Block audio and video") does.
     await page.addInitScript(() => {
       HTMLMediaElement.prototype.play = () =>
@@ -194,10 +228,11 @@ test.describe('without Save-Data', () => {
       card(page).getByRole('button', { name: en.projects.videoPlay, exact: true }),
     ).toHaveAttribute('aria-pressed', 'true')
     await expect(element).toHaveAttribute('data-paused', 'true')
+    await expectStillShowing(page)
   })
 })
 
-test('under Save-Data the loop waits on its poster until the visitor presses Play', async ({
+test('under Save-Data the loop waits on its still until the visitor presses Play', async ({
   page,
 }) => {
   // The fixture's default page asks for Save-Data (Chromium's NetworkInformation, or a stand-in
@@ -212,6 +247,7 @@ test('under Save-Data the loop waits on its poster until the visitor presses Pla
   await page.waitForTimeout(800)
   expect(await element.evaluate((node: HTMLVideoElement) => node.paused)).toBe(true)
   await expectUntouched(element)
+  await expectStillShowing(page)
   expect(requested).toEqual([])
 
   await play.click()
@@ -220,6 +256,7 @@ test('under Save-Data the loop waits on its poster until the visitor presses Pla
   await expect(element).not.toHaveAttribute('data-paused')
   if (await h264(page)) {
     await expect.poll(() => playing(element)).toBe(true)
+    await expect(element).toHaveAttribute('data-shown', 'true')
     expect(await element.evaluate((node: HTMLVideoElement) => node.currentSrc)).not.toBe('')
   }
 })
@@ -244,7 +281,7 @@ test.describe('under reduced motion', () => {
   // Without Save-Data, so only reduced motion can keep it still (Save-Data alone would pause it).
   test.use({ ...WITHOUT_SAVE_DATA, reducedMotion: 'reduce' })
 
-  test('the poster stands still, with no Pause button and no download', async ({ page }) => {
+  test('the still stands in, with no Pause button and no download', async ({ page }) => {
     const requested = videoRequests(page)
     await page.goto('/')
     const element = card(page).locator('video')
@@ -252,6 +289,7 @@ test.describe('under reduced motion', () => {
     await page.waitForTimeout(800)
     expect(await element.evaluate((node: HTMLVideoElement) => node.paused)).toBe(true)
     await expectUntouched(element)
+    await expectStillShowing(page)
     // No toggle under either name.
     await expect(card(page).locator('button[aria-pressed]')).toHaveCount(0)
     expect(requested).toEqual([])

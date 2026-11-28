@@ -1,5 +1,6 @@
 'use client'
 
+import Image from 'next/image'
 import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import type { ProjectVideo } from '@/content/projects'
 import { useLang } from '@/lib/i18n'
@@ -14,19 +15,23 @@ import { PauseIcon, PlayIcon } from '@/components/ui/icons'
  * `preload="none"`), and it plays only
  * while on screen and the tab is visible. It moves for more than five seconds, so it has its own
  * Pause / Play button on the cover's corner (WCAG 2.2.2, as the logo rows): an icon in a 44 px
- * circle, named by `aria-label`, so it hides as little of the picture as it can. Under reduced motion it never
- * plays: the poster, a still from the loop, stands in and the button is not shown. Under Save-Data
- * (`navigator.connection.saveData`) it does not start on its own either: the poster stays and the
+ * circle, named by `aria-label`, so it hides as little of the picture as it can. Under the video sits
+ * a still from the loop, a lazy `next/image`; the video stays invisible until its first frame plays.
+ * Under reduced motion it never plays: the still stands in and the button is not shown. Under Save-Data
+ * (`navigator.connection.saveData`) it does not start on its own either: the still stays and the
  * button offers "Play video" (`aria-pressed` true) until the visitor chooses (DECISIONS 2026-11-28,
  * cover video: data saver).
  */
 export function CoverVideo({
   video,
   button,
+  sizes,
 }: {
   video: ProjectVideo
-  /** Props of the cover button (name, click, classes); its child is the video. */
+  /** Props of the cover button (name, click, classes); its children are the still and the video. */
   button: Omit<ComponentProps<'button'>, 'children' | 'type'>
+  /** The still's `sizes`, the same as the other project covers. */
+  sizes: string
 }) {
   const { t } = useLang()
   const reduced = useReducedMotion()
@@ -45,6 +50,8 @@ export function CoverVideo({
   // (state from an earlier render), never reset: once fetched, the file stays.
   const [armed, setArmed] = useState(false)
   if (wantsPlay && !armed) setArmed(true)
+  // The video becomes visible at its first `playing` event and stays so (a paused frame is fine).
+  const [shown, setShown] = useState(false)
 
   useEffect(() => {
     const root = rootRef.current
@@ -91,30 +98,47 @@ export function CoverVideo({
   return (
     <div ref={rootRef} className="relative">
       <button type="button" {...button}>
-        <video
-          ref={videoRef}
-          width={video.width}
-          height={video.height}
-          poster={video.poster}
-          muted
-          loop
-          playsInline
-          preload="none"
-          disablePictureInPicture
-          disableRemotePlayback
-          aria-hidden="true"
-          tabIndex={-1}
-          data-cover-video=""
-          data-paused={paused || undefined}
-          className="block h-auto w-full"
-        >
-          {armed && (
-            <>
-              <source src={video.src} type="video/mp4" media="(min-width: 1024px)" />
-              <source src={video.srcSmall} type="video/mp4" />
-            </>
-          )}
-        </video>
+        <span className="relative block">
+          {/* The still: a lazy image the size of the other covers, decorative (the button is named).
+              Not a `poster` attribute: browsers fetch a poster at page load, where on slow 4G it took
+              bandwidth from the hero portrait (DECISIONS 2026-11-29, cover video: lazy still). */}
+          <Image
+            src={video.poster}
+            width={video.width}
+            height={video.height}
+            alt=""
+            sizes={sizes}
+            data-cover-still=""
+            className="block h-auto w-full"
+          />
+          <video
+            ref={videoRef}
+            width={video.width}
+            height={video.height}
+            onPlaying={() => setShown(true)}
+            muted
+            loop
+            playsInline
+            preload="none"
+            disablePictureInPicture
+            disableRemotePlayback
+            aria-hidden="true"
+            tabIndex={-1}
+            data-cover-video=""
+            data-paused={paused || undefined}
+            data-shown={shown || undefined}
+            // Invisible until its first frame plays, so no engine shows an empty or black box over the
+            // still (iOS Safari before playback, reduced motion, Save-Data, a refused play).
+            className={`absolute inset-0 size-full object-cover transition-opacity duration-fast ease-out ${shown ? 'opacity-100' : 'opacity-0'}`}
+          >
+            {armed && (
+              <>
+                <source src={video.src} type="video/mp4" media="(min-width: 1024px)" />
+                <source src={video.srcSmall} type="video/mp4" />
+              </>
+            )}
+          </video>
+        </span>
       </button>
       {!reduced && (
         <button

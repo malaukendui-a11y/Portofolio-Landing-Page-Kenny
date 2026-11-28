@@ -24,6 +24,10 @@ import { ArrowUpRightIcon, FileTextIcon } from '@/components/ui/icons'
  * A stuck card must fit below its sticky top, or its bottom never shows (motion.spec TC-092).
  * CTAs come only from ctasFor; lightbox-backed ones render as real buttons.
  */
+
+/** The cover image's (and a cover video's still's) rendered width per layout. */
+const COVER_SIZES = '(min-width: 1280px) 55vw, (min-width: 1024px) 35vw, 100vw'
+
 export function Projects() {
   const { t, lang } = useLang()
   const { open, lightbox } = useLightbox()
@@ -64,6 +68,7 @@ export function Projects() {
                   {project.video ? (
                     <CoverVideo
                       video={project.video}
+                      sizes={COVER_SIZES}
                       button={{
                         onClick: (event) => open(gallery, 0, event.currentTarget),
                         'aria-label': t.projects.openScreenshots.replace('{title}', copy.title),
@@ -83,7 +88,7 @@ export function Projects() {
                         width={cover.width}
                         height={cover.height}
                         alt={cover.alt[lang]}
-                        sizes="(min-width: 1280px) 55vw, (min-width: 1024px) 35vw, 100vw"
+                        sizes={COVER_SIZES}
                         onLoad={refreshScrollTriggers}
                         className="h-auto w-full"
                       />
