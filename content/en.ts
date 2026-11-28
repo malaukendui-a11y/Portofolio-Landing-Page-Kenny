@@ -118,6 +118,8 @@ const en = {
     roleLabel: 'Role',
     stackLabel: 'Stack',
     openScreenshots: 'Open screenshots of {title}',
+    videoPause: 'Pause video',
+    videoPlay: 'Play video',
     status: {
       live: 'Live',
       'in-qa': 'In QA',

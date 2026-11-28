@@ -1,0 +1,154 @@
+// TC-137: the "This portfolio" card's cover video (docs/DECISIONS.md, 2026-11-28 cover video: promo).
+// A muted loop inside the cover button: it loads nothing until it plays, plays only on screen,
+// has a Pause / Play button (WCAG 2.2.2) and stays on its poster under reduced motion. The cover
+// still opens the gallery. A browser build without an H.264 decoder (some open-source Chromium
+// builds) keeps the poster, so "it plays" is asserted only where the engine says it can.
+import { statSync } from 'node:fs'
+import type { Page } from '@playwright/test'
+import { expect, test } from './fixtures'
+import en from '../../content/en'
+import id from '../../content/id'
+import { projects } from '../../content/projects'
+import { selectLang } from './helpers'
+
+const portfolio = projects.find((project) => project.id === 'portfolio')!
+const video = portfolio.video!
+
+/** The card, found by its title in the current language. */
+function card(page: Page, copy: typeof en | typeof id = en) {
+  return page.locator('#work article').filter({
+    has: page.getByRole('heading', { name: copy.projects.items.portfolio.title, exact: true }),
+  })
+}
+
+function videoRequests(page: Page): string[] {
+  const urls: string[] = []
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/videos/')) urls.push(request.url())
+  })
+  return urls
+}
+
+test('the files exist, are served as video and stay within their budget', async ({ request }) => {
+  // Budgets: the desktop file under 3.5 MB, the small one under 2 MB, the poster under 80 KB.
+  const budgets = [
+    [video.src, 'video/mp4', 3.5e6],
+    [video.srcSmall, 'video/mp4', 2e6],
+    [video.poster, 'image/webp', 80e3],
+  ] as const
+  for (const [path, type, budget] of budgets) {
+    expect(statSync(`public${path}`).size).toBeLessThan(budget)
+    const response = await request.get(path)
+    expect(response.status()).toBe(200)
+    expect(response.headers()['content-type']).toBe(type)
+  }
+})
+
+test('the cover is a muted, silent loop that loads nothing before the card is on screen', async ({
+  page,
+}) => {
+  const requested = videoRequests(page)
+  await page.goto('/')
+  const cover = card(page).getByRole('button', {
+    name: en.projects.openScreenshots.replace('{title}', en.projects.items.portfolio.title),
+  })
+  const element = cover.locator('video')
+  await expect(element).toHaveAttribute('poster', video.poster)
+  await expect(element).toHaveAttribute('preload', 'none')
+  await expect(element).toHaveAttribute('aria-hidden', 'true')
+  expect(
+    await element.evaluate((node: HTMLVideoElement) => ({
+      muted: node.muted,
+      loop: node.loop,
+      inline: node.playsInline,
+      controls: node.controls,
+    })),
+  ).toEqual({ muted: true, loop: true, inline: true, controls: false })
+  expect(
+    await element.locator('source').evaluateAll((nodes) =>
+      nodes.map((node) => ({
+        src: node.getAttribute('src'),
+        media: node.getAttribute('media'),
+        type: node.getAttribute('type'),
+      })),
+    ),
+  ).toEqual([
+    { src: video.src, media: '(min-width: 1024px)', type: 'video/mp4' },
+    { src: video.srcSmall, media: null, type: 'video/mp4' },
+  ])
+  // At the top of the page the card is far below the fold: no video byte has been asked for.
+  await page.waitForTimeout(500)
+  expect(requested).toEqual([])
+
+  await cover.scrollIntoViewIfNeeded()
+  const playable = await element.evaluate(
+    (node: HTMLVideoElement) => node.canPlayType('video/mp4; codecs="avc1.640028"') !== '',
+  )
+  if (playable) {
+    await expect
+      .poll(() =>
+        element.evaluate((node: HTMLVideoElement) => !node.paused && node.currentTime > 0),
+      )
+      .toBe(true)
+    const wide = (page.viewportSize()?.width ?? 0) >= 1024
+    expect(requested.some((url) => url.endsWith(wide ? video.src : video.srcSmall))).toBe(true)
+  }
+})
+
+test('Pause / Play stops and restarts the loop, in both languages', async ({ page }) => {
+  await page.goto('/')
+  for (const copy of [en, id]) {
+    if (copy === id) await selectLang(page, 'ID')
+    const element = card(page, copy).locator('video')
+    const pause = card(page, copy).getByRole('button', {
+      name: copy.projects.videoPause,
+      exact: true,
+    })
+    await pause.scrollIntoViewIfNeeded()
+    await expect(pause).toHaveAttribute('aria-pressed', 'false')
+    await pause.click()
+    const play = card(page, copy).getByRole('button', {
+      name: copy.projects.videoPlay,
+      exact: true,
+    })
+    await expect(play).toHaveAttribute('aria-pressed', 'true')
+    await expect(element).toHaveAttribute('data-paused', 'true')
+    expect(await element.evaluate((node: HTMLVideoElement) => node.paused)).toBe(true)
+    await play.click()
+    await expect(pause).toHaveAttribute('aria-pressed', 'false')
+    await expect(element).not.toHaveAttribute('data-paused')
+  }
+})
+
+test('the cover still opens the gallery of three boards', async ({ page }) => {
+  await page.goto('/')
+  const cover = card(page).getByRole('button', {
+    name: en.projects.openScreenshots.replace('{title}', en.projects.items.portfolio.title),
+  })
+  await cover.scrollIntoViewIfNeeded()
+  await cover.click()
+  const dialog = page.getByRole('dialog', { name: en.lightbox.label })
+  await expect(dialog).toContainText(
+    en.lightbox.counter.replace('{current}', '1').replace('{total}', '3'),
+  )
+  await expect(dialog.getByRole('img')).toHaveAttribute('alt', portfolio.images[0].alt.en)
+  await page.keyboard.press('Escape')
+  await expect(cover).toBeFocused()
+})
+
+test.describe('under reduced motion', () => {
+  test.use({ reducedMotion: 'reduce' })
+
+  test('the poster stands still, with no Pause button and no download', async ({ page }) => {
+    const requested = videoRequests(page)
+    await page.goto('/')
+    const element = card(page).locator('video')
+    await element.scrollIntoViewIfNeeded()
+    await page.waitForTimeout(800)
+    expect(await element.evaluate((node: HTMLVideoElement) => node.paused)).toBe(true)
+    await expect(
+      card(page).getByRole('button', { name: en.projects.videoPause, exact: true }),
+    ).toHaveCount(0)
+    expect(requested).toEqual([])
+  })
+})

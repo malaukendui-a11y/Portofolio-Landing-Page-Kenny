@@ -139,6 +139,9 @@ export interface Copy {
     stackLabel: string
     /** `{title}` is replaced at render time. */
     openScreenshots: string
+    /** The cover video's Pause / Play button (WCAG 2.2.2). */
+    videoPause: string
+    videoPlay: string
     status: Record<ProjectStatus, string>
     cta: Record<CtaKind, string>
     items: Record<ProjectId, ProjectCopy>
