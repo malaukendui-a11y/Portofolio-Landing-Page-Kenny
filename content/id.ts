@@ -41,7 +41,7 @@ const id = {
       { text: '.' },
     ],
     paragraph:
-      'Sarjana Sistem Informasi, Universitas Gunadarma (IPK 3,43, Januari 2026), dan QA Tester di Kopra by Mandiri. Saya membangun produk nyata bersama agen AI seperti Claude Code dan Codex, lalu meninjau dan menguji setiap perubahan. PintuKos punya 2.000+ unit test; situs ini punya 180+ uji otomatis yang berjalan di Chromium, Firefox, dan WebKit di setiap pull request.',
+      'Sarjana Sistem Informasi, Universitas Gunadarma (IPK 3,43, Januari 2026), dan QA Tester di Kopra by Mandiri. Saya membangun produk nyata bersama agen AI seperti Claude Code dan Codex, lalu meninjau dan menguji setiap perubahan. PintuKos punya 1.800+ unit test; situs ini punya 180+ uji otomatis di setiap pull request, 160+ di antaranya berjalan di Chromium, Firefox, dan WebKit.',
     seeWork: 'Lihat karya saya',
     downloadCv: 'Unduh CV',
   },
@@ -147,7 +147,7 @@ const id = {
       portfolio: {
         title: 'Portofolio ini',
         description:
-          'Situs yang sedang Anda buka: portofolio dwibahasa dengan lensa kaca 3D, dibangun dengan Claude Code, dan setiap pull request ditinjau sebelum digabung. Setiap perubahan lolos 180+ uji otomatis di Chromium, Firefox, dan WebKit, pengecekan Lighthouse, serta QA manual saya di iPhone dan HP Android.',
+          'Situs yang sedang Anda buka: portofolio dwibahasa dengan lensa kaca 3D, dibangun dengan Claude Code, dan setiap pull request ditinjau sebelum digabung. Setiap perubahan lolos 180+ uji otomatis (160+ di antaranya di Chromium, Firefox, dan WebKit), pengecekan Lighthouse, serta QA manual saya di iPhone dan HP Android.',
         role: 'Developer & QA (berbantuan AI)',
       },
       'trading-compass': {
@@ -182,7 +182,7 @@ const id = {
     statement:
       'Di Kopra by Mandiri saya menguji platform wholesale banking lewat siklus UAT dan regresi: sekitar 250 test case dan 20 defect tercatat di Jira.',
     paragraph:
-      'Artefak Kopra bersifat rahasia, jadi bukti di sini berasal dari produk saya sendiri, PintuKos: 2.000+ unit test, 45 jalan uji end-to-end Playwright di 14 alur dengan audit axe, 693 cek database, dan UAT 85 langkah.',
+      'Artefak Kopra bersifat rahasia, jadi bukti di sini berasal dari produk saya sendiri, PintuKos: 1.800+ unit test, 39 uji end-to-end Playwright untuk 14 alur plus satu suite aksesibilitas axe, dan UAT 85 langkah.',
     artifacts: {
       'ci-run': {
         title: 'Jalan CI — alur utama',
@@ -192,7 +192,7 @@ const id = {
       'e2e-report': {
         title: 'Laporan E2E — 45 lulus',
         caption:
-          'Playwright: 45 jalan uji di 14 alur pada viewport HP dan laptop, termasuk pemindaian aksesibilitas',
+          'Playwright: 39 uji, 14 alur plus suite aksesibilitas, pada viewport HP dan laptop (45 kali jalan)',
       },
       'uat-sheet': {
         title: 'Lembar UAT — 85 langkah',
