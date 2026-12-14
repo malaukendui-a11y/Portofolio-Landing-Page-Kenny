@@ -83,6 +83,15 @@ test('ctasFor: the status → CTA matrix, including an invite-only app', () => {
   expect(ctasFor({ ...base, images: [image], repoUrl: 'https://github.com/a/b' })).toEqual([
     { kind: 'preview', primary: true },
   ])
+  // Paused (v1.2): previews its images like in development; GitHub only for a public repo.
+  const paused = { ...base, status: 'paused' as const }
+  expect(ctasFor(paused)).toEqual([])
+  expect(ctasFor({ ...paused, images: [image] })).toEqual([{ kind: 'preview', primary: true }])
+  expect(ctasFor({ ...paused, repoUrl: 'https://github.com/a/b' })).toEqual([])
+  expect(ctasFor({ ...paused, repoUrl: 'https://github.com/a/b', repoPublic: true })).toEqual([
+    { kind: 'github', href: 'https://github.com/a/b', primary: true },
+  ])
+  expect(projects.find((project) => project.id === 'trading-compass')?.status).toBe('paused')
 
   // The owner's data (M4b batch 2): PintuKos links its app (invite only) and previews its boards;
   // only the research paper links a PDF. Since v1.1 content this portfolio previews its boards and
@@ -132,9 +141,10 @@ test('project cards show the owner’s statuses, stacks and CTAs', async ({ page
       pk.getByRole('button', { name: copy.projects.cta.preview, exact: true }),
     ).toHaveCount(1)
 
-    // Trading Compass: in QA, no images, repo hidden, so no control at all.
+    // Trading Compass: paused since v1.2 (was in QA), no images, repo hidden, so no control at all.
     const tc = card(page, copy, 'trading-compass')
-    await expect(tc.getByText(copy.projects.status['in-qa'], { exact: true })).toBeVisible()
+    await expect(tc.getByText(copy.projects.status.paused, { exact: true })).toBeVisible()
+    await expect(tc.getByText(copy.projects.status['in-qa'], { exact: true })).toHaveCount(0)
     await expect(tc.locator('a, button')).toHaveCount(0)
 
     // Kos & Kontrakan landing: in development, four tags, nothing to open yet.

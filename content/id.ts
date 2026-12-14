@@ -126,6 +126,7 @@ const id = {
       'in-development': 'Dalam pengembangan',
       'in-design': 'Tahap desain',
       planned: 'Direncanakan',
+      paused: 'Ditunda',
       completed: 'Riset',
     },
     cta: {

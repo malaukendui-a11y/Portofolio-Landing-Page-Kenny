@@ -126,6 +126,7 @@ const en = {
       'in-development': 'In development',
       'in-design': 'In design',
       planned: 'Planned',
+      paused: 'Paused',
       completed: 'Research',
     },
     cta: {
