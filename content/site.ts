@@ -9,10 +9,11 @@ export const site = {
   name: 'Ananda Kenny Esqiel Bisaratua',
   brand: 'Ananda Kenny',
   /**
-   * Production URL until the custom domain (PRD §12.8). `NEXT_PUBLIC_SITE_URL` overrides it at
-   * build time (lib/seo.ts), so M5 switches domains without a code change.
+   * Production URL: the custom domain, live since v1.2 (PRD §12.8); the old Vercel production
+   * address redirects here (next.config.ts). `NEXT_PUBLIC_SITE_URL` still overrides it at build
+   * time (lib/seo.ts).
    */
-  url: 'https://portofolio-landing-page-kenny.vercel.app',
+  url: 'https://anandakenny.my.id',
   /** OpenGraph locales (`og:locale` / `og:locale:alternate`) per language. */
   ogLocale: { en: 'en_ID', id: 'id_ID' } satisfies Record<Lang, string>,
   defaultLang: 'en' as Lang,
