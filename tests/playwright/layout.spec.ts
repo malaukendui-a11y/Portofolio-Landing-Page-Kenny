@@ -171,7 +171,8 @@ test('Download CV links the PDF from the nav, the menu, Intro and Reach Out', as
   request,
   viewport,
 }) => {
-  expect(site.cvUrl).toMatch(/^\/cv\/.+-id\.pdf$/)
+  // v1.2: the owner's general CV of December 2026.
+  expect(site.cvUrl).toBe('/cv/kenny-cv-2026-12-id.pdf')
   expect(site.cvLang).toBe('id')
   const cv = site.cvUrl!
   const expectCv = async (link: Locator) => {
@@ -220,8 +221,15 @@ test('Download CV links the PDF from the nav, the menu, Intro and Reach Out', as
   const body = await response.body()
   expect(body.subarray(0, 5).toString('latin1')).toBe('%PDF-')
   expect(body.length, 'CV ≤ 500 KB').toBeLessThanOrEqual(500 * 1024)
-  // The English CV of M4b is no longer served.
-  expect((await request.get('/cv/kenny-cv-2026-11-en.pdf')).status()).toBe(404)
+  // Earlier CVs are no longer served: the English one of M4b and the Indonesian one of v1.1; and
+  // there is no English CV of v1.2.
+  for (const old of [
+    '/cv/kenny-cv-2026-11-en.pdf',
+    '/cv/kenny-cv-2026-11-id.pdf',
+    '/cv/kenny-cv-2026-12-en.pdf',
+  ]) {
+    expect((await request.get(old)).status(), old).toBe(404)
+  }
 })
 
 // TC-102 (PRD §3.3 "contact CTA visible without scrolling", DESIGN §4.2): on a first visit, once
