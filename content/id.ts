@@ -26,7 +26,7 @@ const id = {
   hero: {
     name: 'Ananda Kenny',
     roles: ['Junior QA Engineer', 'Junior Software Engineer'],
-    availability: 'Terbuka untuk bekerja',
+    availability: 'Siap bekerja · bisa mulai segera',
     socials: { linkedin: 'LinkedIn', github: 'GitHub', whatsapp: 'WhatsApp' },
     scrollCue: 'Perkenalan',
     portraitAlt: 'Ananda Kenny mengenakan jas gelap dan dasi, menatap kamera',
@@ -325,8 +325,10 @@ const id = {
       label: 'WhatsApp',
       prefill: 'Halo Kenny, saya menemukan portofolio Anda dan ingin berdiskusi tentang ',
     },
-    location: { label: 'Lokasi', value: 'Jakarta Timur, Indonesia · on-site, hybrid, atau remote' },
-    availability: 'Terbuka untuk bekerja',
+    location: {
+      label: 'Lokasi',
+      value: 'Jakarta Timur, Indonesia · on-site, hybrid, remote, atau kerja shift',
+    },
     ctas: { email: 'Kirim email', cv: 'Unduh CV', whatsapp: 'Chat di WhatsApp' },
     socialsLabel: 'Tautan lain',
     backToTop: 'Kembali ke atas',

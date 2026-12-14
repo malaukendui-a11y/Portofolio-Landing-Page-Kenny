@@ -40,8 +40,11 @@ export const site = {
   cvLang: 'id' as Lang,
   /** `countryCode` is ISO 3166-1 alpha-2, for structured data (JSON-LD `addressCountry`). */
   location: { city: 'East Jakarta', country: 'Indonesia', countryCode: 'ID' },
-  /** PRD F-11: a single flag drives the "Open to work" badge. `since` = YYYY-MM. */
-  availability: { open: true, since: '2026-10' },
+  /**
+   * PRD F-11: a single flag drives the "Open to work" badge. `since` = YYYY-MM, printed after the
+   * label when set; null since v1.2, as a month read as a stale date (the label says "now").
+   */
+  availability: { open: true, since: null as string | null },
   /** Used for the footer copyright. */
   launchYear: 2026,
 } as const
