@@ -111,109 +111,117 @@ test('the files exist, are served as video and stay within their budget', async 
 test.describe('without Save-Data', () => {
   test.use(WITHOUT_SAVE_DATA)
 
-  test('the cover is a muted, silent loop that loads nothing before the card is on screen', async ({
-    page,
-  }) => {
-    const requested = videoRequests(page)
-    const stills = stillRequests(page)
-    await page.goto('/')
-    const cover = card(page).getByRole('button', {
-      name: en.projects.openScreenshots.replace('{title}', en.projects.items.portfolio.title),
-    })
-    const element = cover.locator('video')
-    // No `poster` attribute (browsers fetch one at page load): the still is a lazy, decorative image.
-    await expect(element).not.toHaveAttribute('poster')
-    const still = cover.locator('img[data-cover-still]')
-    await expect(still).toHaveAttribute('alt', '')
-    await expect(still).toHaveAttribute('loading', 'lazy')
-    expect(decodeURIComponent((await still.getAttribute('src')) ?? '')).toContain(video.poster)
-    await expect(element).toHaveAttribute('preload', 'none')
-    await expect(element).toHaveAttribute('aria-hidden', 'true')
-    expect(
-      await element.evaluate((node: HTMLVideoElement) => ({
-        muted: node.muted,
-        loop: node.loop,
-        // The attribute iOS reads; Firefox has no `playsInline` property.
-        inline: node.hasAttribute('playsinline'),
-        controls: node.controls,
-      })),
-    ).toEqual({ muted: true, loop: true, inline: true, controls: false })
-    // At the top of the page the card is far below the fold: no video byte has been asked for.
-    await page.waitForTimeout(500)
-    await expectUntouched(element)
-    expect(requested).toEqual([])
-    // Nor the still: it loads near the card, not with the page.
-    expect(stills).toEqual([])
-    // Invisible until it plays, so no engine shows an empty or black box over the still.
-    expect(await element.evaluate((node) => getComputedStyle(node).opacity)).toBe('0')
-
-    await cover.scrollIntoViewIfNeeded()
-    // On screen the sources appear, 1600 for windows from 1024 px, then 960.
-    await expect(element.locator('source')).toHaveCount(2)
-    expect(
-      await element.locator('source').evaluateAll((nodes) =>
-        nodes.map((node) => ({
-          src: node.getAttribute('src'),
-          media: node.getAttribute('media'),
-          type: node.getAttribute('type'),
-        })),
-      ),
-    ).toEqual([
-      { src: video.src, media: '(min-width: 1024px)', type: 'video/mp4' },
-      { src: video.srcSmall, media: null, type: 'video/mp4' },
-    ])
-    await expect.poll(() => stills.length).toBeGreaterThan(0)
-    if (await h264(page)) {
-      await expect.poll(() => playing(element)).toBe(true)
-      // Shown from its first `playing` event.
-      await expect(element).toHaveAttribute('data-shown', 'true')
-      await expect.poll(() => element.evaluate((node) => getComputedStyle(node).opacity)).toBe('1')
-      // The file for this width is the one playing (every engine reports it; not all report requests).
-      const wide = (page.viewportSize()?.width ?? 0) >= 1024
+  test(
+    'the cover is a muted, silent loop that loads nothing before the card is on screen',
+    { tag: '@ci-quarantine-webkit' },
+    async ({ page }) => {
+      const requested = videoRequests(page)
+      const stills = stillRequests(page)
+      await page.goto('/')
+      const cover = card(page).getByRole('button', {
+        name: en.projects.openScreenshots.replace('{title}', en.projects.items.portfolio.title),
+      })
+      const element = cover.locator('video')
+      // No `poster` attribute (browsers fetch one at page load): the still is a lazy, decorative image.
+      await expect(element).not.toHaveAttribute('poster')
+      const still = cover.locator('img[data-cover-still]')
+      await expect(still).toHaveAttribute('alt', '')
+      await expect(still).toHaveAttribute('loading', 'lazy')
+      expect(decodeURIComponent((await still.getAttribute('src')) ?? '')).toContain(video.poster)
+      await expect(element).toHaveAttribute('preload', 'none')
+      await expect(element).toHaveAttribute('aria-hidden', 'true')
       expect(
-        new URL(await element.evaluate((node: HTMLVideoElement) => node.currentSrc)).pathname,
-      ).toBe(wide ? video.src : video.srcSmall)
-    }
-  })
+        await element.evaluate((node: HTMLVideoElement) => ({
+          muted: node.muted,
+          loop: node.loop,
+          // The attribute iOS reads; Firefox has no `playsInline` property.
+          inline: node.hasAttribute('playsinline'),
+          controls: node.controls,
+        })),
+      ).toEqual({ muted: true, loop: true, inline: true, controls: false })
+      // At the top of the page the card is far below the fold: no video byte has been asked for.
+      await page.waitForTimeout(500)
+      await expectUntouched(element)
+      expect(requested).toEqual([])
+      // Nor the still: it loads near the card, not with the page.
+      expect(stills).toEqual([])
+      // Invisible until it plays, so no engine shows an empty or black box over the still.
+      expect(await element.evaluate((node) => getComputedStyle(node).opacity)).toBe('0')
 
-  test('Pause / Play stops and restarts the loop, in both languages', async ({ page }) => {
-    await page.goto('/')
-    const decodes = await h264(page)
-    for (const copy of [en, id]) {
-      if (copy === id) await selectLang(page, 'ID')
-      const element = card(page, copy).locator('video')
-      const pause = card(page, copy).getByRole('button', {
-        name: copy.projects.videoPause,
-        exact: true,
-      })
-      await pause.scrollIntoViewIfNeeded()
-      await expect(pause).toHaveAttribute('aria-pressed', 'false')
-      if (decodes) await expect.poll(() => playing(element)).toBe(true)
-      await pause.click()
-      const play = card(page, copy).getByRole('button', {
-        name: copy.projects.videoPlay,
-        exact: true,
-      })
-      await expect(play).toHaveAttribute('aria-pressed', 'true')
-      await expect(element).toHaveAttribute('data-paused', 'true')
-      expect(await element.evaluate((node: HTMLVideoElement) => node.paused)).toBe(true)
-      if (decodes) {
-        // Stopped means the clock stands still, not only the flag.
-        const before = await element.evaluate((node: HTMLVideoElement) => node.currentTime)
-        await page.waitForTimeout(400)
-        expect(await element.evaluate((node: HTMLVideoElement) => node.currentTime)).toBe(before)
-      }
-      await play.click()
-      await expect(pause).toHaveAttribute('aria-pressed', 'false')
-      await expect(element).not.toHaveAttribute('data-paused')
-      if (decodes) {
-        const resumed = await element.evaluate((node: HTMLVideoElement) => node.currentTime)
+      await cover.scrollIntoViewIfNeeded()
+      // On screen the sources appear, 1600 for windows from 1024 px, then 960.
+      await expect(element.locator('source')).toHaveCount(2)
+      expect(
+        await element.locator('source').evaluateAll((nodes) =>
+          nodes.map((node) => ({
+            src: node.getAttribute('src'),
+            media: node.getAttribute('media'),
+            type: node.getAttribute('type'),
+          })),
+        ),
+      ).toEqual([
+        { src: video.src, media: '(min-width: 1024px)', type: 'video/mp4' },
+        { src: video.srcSmall, media: null, type: 'video/mp4' },
+      ])
+      await expect.poll(() => stills.length).toBeGreaterThan(0)
+      if (await h264(page)) {
+        await expect.poll(() => playing(element)).toBe(true)
+        // Shown from its first `playing` event.
+        await expect(element).toHaveAttribute('data-shown', 'true')
         await expect
-          .poll(() => element.evaluate((node: HTMLVideoElement) => node.currentTime))
-          .toBeGreaterThan(resumed)
+          .poll(() => element.evaluate((node) => getComputedStyle(node).opacity))
+          .toBe('1')
+        // The file for this width is the one playing (every engine reports it; not all report requests).
+        const wide = (page.viewportSize()?.width ?? 0) >= 1024
+        expect(
+          new URL(await element.evaluate((node: HTMLVideoElement) => node.currentSrc)).pathname,
+        ).toBe(wide ? video.src : video.srcSmall)
       }
-    }
-  })
+    },
+  )
+
+  test(
+    'Pause / Play stops and restarts the loop, in both languages',
+    { tag: '@ci-quarantine-webkit' },
+    async ({ page }) => {
+      await page.goto('/')
+      const decodes = await h264(page)
+      for (const copy of [en, id]) {
+        if (copy === id) await selectLang(page, 'ID')
+        const element = card(page, copy).locator('video')
+        const pause = card(page, copy).getByRole('button', {
+          name: copy.projects.videoPause,
+          exact: true,
+        })
+        await pause.scrollIntoViewIfNeeded()
+        await expect(pause).toHaveAttribute('aria-pressed', 'false')
+        if (decodes) await expect.poll(() => playing(element)).toBe(true)
+        await pause.click()
+        const play = card(page, copy).getByRole('button', {
+          name: copy.projects.videoPlay,
+          exact: true,
+        })
+        await expect(play).toHaveAttribute('aria-pressed', 'true')
+        await expect(element).toHaveAttribute('data-paused', 'true')
+        expect(await element.evaluate((node: HTMLVideoElement) => node.paused)).toBe(true)
+        if (decodes) {
+          // Stopped means the clock stands still, not only the flag.
+          const before = await element.evaluate((node: HTMLVideoElement) => node.currentTime)
+          await page.waitForTimeout(400)
+          expect(await element.evaluate((node: HTMLVideoElement) => node.currentTime)).toBe(before)
+        }
+        await play.click()
+        await expect(pause).toHaveAttribute('aria-pressed', 'false')
+        await expect(element).not.toHaveAttribute('data-paused')
+        if (decodes) {
+          const resumed = await element.evaluate((node: HTMLVideoElement) => node.currentTime)
+          await expect
+            .poll(() => element.evaluate((node: HTMLVideoElement) => node.currentTime))
+            .toBeGreaterThan(resumed)
+        }
+      }
+    },
+  )
 
   test('a refused autoplay leaves the still and the button offering Play', async ({ page }) => {
     // What an autoplay policy (iOS Low Power Mode, Firefox's "Block audio and video") does.

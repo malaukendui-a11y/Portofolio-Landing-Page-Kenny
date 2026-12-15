@@ -1,4 +1,4 @@
-// v1.2 domain (PRD §12.8): TC-139. The old Vercel production address redirects permanently to
+// v1.2 domain (PRD §12.8): TC-140. The old Vercel production address redirects permanently to
 // anandakenny.my.id, path and query kept (next.config.ts `redirects()`); every other host is
 // served as before. Requests go to the local production server with the `Host` header set, as a
 // request to that address reaches the deployment; nothing leaves localhost.
@@ -8,7 +8,7 @@ import { site } from '../../content/site'
 const OLD_HOST = 'portofolio-landing-page-kenny.vercel.app'
 const DOMAIN = 'https://anandakenny.my.id'
 
-// TC-139
+// TC-140
 test('the old vercel.app address redirects to the domain; other hosts are served', async ({
   request,
 }) => {

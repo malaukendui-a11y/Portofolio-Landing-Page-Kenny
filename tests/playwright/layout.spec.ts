@@ -232,7 +232,7 @@ test('Download CV links the PDF from the nav, the menu, Intro and Reach Out', as
   }
 })
 
-// TC-140 (v1.2, PRD F-11): the hero badge says "available now" with no month after it (a month read
+// TC-141 (v1.2, PRD F-11): the hero badge says "available now" with no month after it (a month read
 // as a stale date), on one line, in both languages; Reach Out names the work arrangements.
 test('the availability badge has no month and the location names the work arrangements', async ({
   page,
