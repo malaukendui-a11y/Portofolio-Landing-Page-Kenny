@@ -90,13 +90,15 @@ jobs:
             args: ''
           # WebKit at one worker: on its own runner and with no second worker, nothing competes
           # with its frames. Local runs keep two workers (playwright.config.ts).
+          # On ubuntu-24.04: on ubuntu-latest (26.04 20261129) desktop WebKit downloaded the 1600 px
+          # cover video but never played it, on both attempts, with the page at ~40 fps.
           - project: desktop-webkit
             browser: webkit
-            runner: ubuntu-latest
+            runner: ubuntu-24.04
             args: --workers=1
           - project: mobile-webkit
             browser: webkit
-            runner: ubuntu-latest
+            runner: ubuntu-24.04
             args: --workers=1
     steps:
       - uses: actions/checkout@v7
