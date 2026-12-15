@@ -81,7 +81,14 @@ test.describe('polaroid line', () => {
     await expect(root(page)).toHaveAttribute('aria-label', labels.region)
   })
 
-  test('the arrow buttons step, clamp at both ends and are 44 px targets', async ({ page }) => {
+  test('the arrow buttons step, clamp at both ends and are 44 px targets', async ({
+    page,
+    browserName,
+  }) => {
+    test.slow(
+      browserName === 'webkit',
+      'Windows WebKit: each click waits 1–1.4 s for the stability check, so 28–31 s against the 30 s default',
+    )
     await gotoCarousel(page)
     for (const button of [pause(page), next(page), previous(page)]) {
       const box = (await button.boundingBox())!
