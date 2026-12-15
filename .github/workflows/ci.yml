@@ -9,15 +9,30 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  CI: true
+
+# Four jobs on four runners (2026-12-15, docs/DECISIONS.md): Chromium with Lighthouse, then
+# Firefox, desktop WebKit and mobile WebKit, each on its own runner. Since runner image
+# ubuntu-26.04 20261129 the WebKit tests that need frames or media (loader key exit, polaroid and
+# stack pause/play, cover video) failed when the three cross-browser projects shared one runner.
+# Every job installs and builds by itself, so none waits for another. Chromium and WebKit are
+# pinned to ubuntu-24.04; Firefox stays on ubuntu-latest as the early warning for new images.
+# Three checks that read the CI renderer's internals are quarantined: they leave the gating jobs
+# and run in the non-blocking Quarantine job instead (tags `@ci-quarantine-chromium`,
+# `@ci-quarantine-webkit`). When to move back, and when a quarantined test returns:
+# docs/DECISIONS.md 2026-12-15.
 jobs:
   verify:
-    name: Lint · build · test · Lighthouse
-    runs-on: ubuntu-latest
+    name: Lint · build · Chromium · Lighthouse
+    # On ubuntu-24.04 (step 3). It fixed neither image-dependent check: the loader's compositor test
+    # (TC-025) was flaky or failed on ubuntu-latest 26.04 20261129 (#57, #58, #59) and was flaky on
+    # 24.04 too (#63); desktop WebKit's cover-video playback (TC-137) failed on 24.04 (#61). Both passed
+    # in every run on the earlier 26.04 image. Both are quarantined (Quarantine job below).
+    runs-on: ubuntu-24.04
     # M3: the 3D tests and the longer Lighthouse window add ~6 min; one run spent 11.5 min
     # installing Chromium's system packages alone.
     timeout-minutes: 35
-    env:
-      CI: true
     steps:
       - uses: actions/checkout@v7
 
@@ -39,20 +54,17 @@ jobs:
 
       - run: pnpm exec playwright install --with-deps chromium
 
-      # Two invocations (M5): the SwiftShader 3D project never shares the runner with the Firefox
-      # and WebKit timing tests, and a failure in one browser still lets the other report. Chromium
-      # runs before Firefox and WebKit are installed, in the same environment as before M5.
-      - name: Playwright (Chromium) smoke + axe + 3D
-        run: pnpm exec playwright test --project=desktop --project=mobile --project=desktop-3d
+      # The SwiftShader 3D project never shares a runner with the Firefox and WebKit timing tests
+      # (M5): those run in the cross-browser jobs below. Two invocations since the quarantine: CLI
+      # filters do not reach dependency projects, so with desktop-3d (which depends on desktop and
+      # mobile) in the same command, --grep-invert would leave the quarantined test in. desktop-3d
+      # runs second with --no-deps, still after desktop and mobile and only if they passed, in its
+      # own output folder (each run empties its output folder first).
+      - name: Playwright (Chromium) smoke + axe
+        run: pnpm exec playwright test --project=desktop --project=mobile --grep-invert @ci-quarantine-chromium
 
-      - run: pnpm exec playwright install --with-deps firefox webkit
-        if: ${{ !cancelled() }}
-
-      # Its own output folder: each run empties its output folder first, which would delete the
-      # Chromium step's traces before the artifact upload.
-      - name: Playwright (Firefox, WebKit) cross-browser
-        if: ${{ !cancelled() }}
-        run: pnpm exec playwright test --project=desktop-firefox --project=desktop-webkit --project=mobile-webkit --output=test-results/xbrowser
+      - name: Playwright (Chromium) 3D
+        run: pnpm exec playwright test --project=desktop-3d --no-deps --output=test-results/3d
 
       # Headful Chrome under Xvfb: new-headless Chrome takes its pointer from the machine's input
       # devices, and the runner has none, so the 3D gate (fine pointer) would keep the lens off.
@@ -70,7 +82,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: test-artifacts
+          name: test-artifacts-chromium
           path: |
             playwright-report
             test-results
@@ -78,3 +90,98 @@ jobs:
           retention-days: 7
           # .lighthouseci is a hidden directory, which upload-artifact skips by default.
           include-hidden-files: true
+
+  cross-browser:
+    name: Playwright (${{ matrix.project }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      # A red entry must not cancel the others: each browser reports on its own.
+      fail-fast: false
+      matrix:
+        include:
+          - project: desktop-firefox
+            browser: firefox
+            runner: ubuntu-latest
+            args: ''
+          # WebKit at one worker: on its own runner and with no second worker, nothing competes
+          # with its frames. Local runs keep two workers (playwright.config.ts).
+          # On ubuntu-24.04 (step 2). Desktop WebKit's cover-video playback failed on ubuntu-latest (26.04
+          # 20261129, run #58) and also fails now and then on 24.04 (run #61): not tied to the image.
+          # Its two playback tests are quarantined here only; Firefox and mobile WebKit still gate them.
+          - project: desktop-webkit
+            browser: webkit
+            runner: ubuntu-24.04
+            args: --workers=1 --grep-invert @ci-quarantine-webkit
+          - project: mobile-webkit
+            browser: webkit
+            runner: ubuntu-24.04
+            args: --workers=1
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm build
+
+      - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Playwright (${{ matrix.project }})
+        run: pnpm exec playwright test --project=${{ matrix.project }} ${{ matrix.args }}
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-artifacts-${{ matrix.project }}
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7
+
+  # Non-blocking: the quarantined checks run here, unchanged, and a red result does not fail the
+  # workflow (continue-on-error). Exit rule: docs/DECISIONS.md 2026-12-15.
+  quarantine:
+    name: Quarantine (non-blocking)
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm build
+
+      - run: pnpm exec playwright install --with-deps chromium webkit
+
+      - name: Quarantine, Chromium (TC-025)
+        run: pnpm exec playwright test --project=desktop --grep @ci-quarantine-chromium
+
+      # Runs even if the Chromium step fails. Its own output folder: each run empties its output
+      # folder first, which would delete the Chromium step's traces before the artifact upload.
+      - name: Quarantine, desktop WebKit (TC-137)
+        if: ${{ !cancelled() }}
+        run: pnpm exec playwright test --project=desktop-webkit --workers=1 --grep @ci-quarantine-webkit --output=test-results/webkit
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-artifacts-quarantine
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7
