@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     # M3: the 3D tests and the longer Lighthouse window add ~6 min; one run spent 11.5 min
     # installing Chromium's system packages alone.
-    timeout-minutes: 35
+    timeout-minutes: 45
     env:
       CI: true
     steps:
