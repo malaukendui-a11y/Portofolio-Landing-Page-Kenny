@@ -94,8 +94,8 @@ jobs:
             args: ''
           # WebKit at one worker: on its own runner and with no second worker, nothing competes
           # with its frames. Local runs keep two workers (playwright.config.ts).
-          # On ubuntu-24.04: on ubuntu-latest (26.04 20261129) desktop WebKit downloaded the 1600 px
-          # cover video but never played it, on both attempts, with the page at ~40 fps.
+          # On ubuntu-24.04 (step 2). Desktop WebKit's cover-video playback failed on ubuntu-latest (26.04
+          # 20261129, run #58) and also fails now and then on 24.04 (run #61): not tied to the image.
           - project: desktop-webkit
             browser: webkit
             runner: ubuntu-24.04
