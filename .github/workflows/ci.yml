@@ -14,8 +14,9 @@ jobs:
     name: Lint · build · test · Lighthouse
     runs-on: ubuntu-latest
     # M3: the 3D tests and the longer Lighthouse window add ~6 min; one run spent 11.5 min
-    # installing Chromium's system packages alone.
-    timeout-minutes: 35
+    # installing Chromium's system packages alone. v1.2: 35 → 45; main already needed 34 min,
+    # and slower runners plus WebKit timing retries hit 35 twice (docs/DECISIONS.md 2026-12-15).
+    timeout-minutes: 45
     env:
       CI: true
     steps:
