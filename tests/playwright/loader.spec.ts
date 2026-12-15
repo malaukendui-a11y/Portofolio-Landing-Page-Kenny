@@ -263,37 +263,42 @@ type TraceEvent = {
 
 // @chromium (M5): reads Chrome trace events (blink.animations, compositeFailed) through
 // browser.startTracing, which only Chromium has.
-test("the cap's fade runs on the compositor, independent of the main thread @chromium", async ({
-  page,
-  browser,
-}, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', 'compositing does not depend on the viewport')
-  const held = await delayPortrait(page, 4_000)
-  await browser.startTracing(page, {
-    categories: ['blink.animations', 'devtools.timeline', 'disabled-by-default-devtools.timeline'],
-  })
-  await page.goto('/', { waitUntil: 'commit' })
-  await expect(overlay(page)).toBeVisible()
-  await expect(overlay(page)).toBeHidden({ timeout: LOADER_MAX_MS + DUR.slow * 1000 + 2_000 })
-  const { traceEvents } = JSON.parse((await browser.stopTracing()).toString()) as {
-    traceEvents: TraceEvent[]
-  }
-  // Chrome logs every CSS animation it starts, and why it could not composite one.
-  const animations = traceEvents.filter((event) => event.name === 'Animation')
-  const idOf = (name: string) =>
-    animations.find((event) => event.ph === 'b' && event.args?.data?.displayName === name)?.id2
-      ?.local
-  const compositeFailures = (id: string | undefined) =>
-    animations.filter((event) => event.id2?.local === id && event.args?.data?.compositeFailed)
-  const [fade, release] = [idOf('loader-failsafe'), idOf('loader-release')]
-  expect(fade).toBeDefined()
-  expect(release).toBeDefined()
-  // Control: the discrete half (visibility) cannot be composited, and the trace says so …
-  expect(compositeFailures(release).length).toBeGreaterThan(0)
-  // … while the opacity fade never reports a failure.
-  expect(compositeFailures(fade)).toEqual([])
-  expect(held(), 'the hero portrait request was held').toBeGreaterThan(0)
-})
+test(
+  "the cap's fade runs on the compositor, independent of the main thread @chromium",
+  { tag: '@ci-quarantine-chromium' },
+  async ({ page, browser }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'compositing does not depend on the viewport')
+    const held = await delayPortrait(page, 4_000)
+    await browser.startTracing(page, {
+      categories: [
+        'blink.animations',
+        'devtools.timeline',
+        'disabled-by-default-devtools.timeline',
+      ],
+    })
+    await page.goto('/', { waitUntil: 'commit' })
+    await expect(overlay(page)).toBeVisible()
+    await expect(overlay(page)).toBeHidden({ timeout: LOADER_MAX_MS + DUR.slow * 1000 + 2_000 })
+    const { traceEvents } = JSON.parse((await browser.stopTracing()).toString()) as {
+      traceEvents: TraceEvent[]
+    }
+    // Chrome logs every CSS animation it starts, and why it could not composite one.
+    const animations = traceEvents.filter((event) => event.name === 'Animation')
+    const idOf = (name: string) =>
+      animations.find((event) => event.ph === 'b' && event.args?.data?.displayName === name)?.id2
+        ?.local
+    const compositeFailures = (id: string | undefined) =>
+      animations.filter((event) => event.id2?.local === id && event.args?.data?.compositeFailed)
+    const [fade, release] = [idOf('loader-failsafe'), idOf('loader-release')]
+    expect(fade).toBeDefined()
+    expect(release).toBeDefined()
+    // Control: the discrete half (visibility) cannot be composited, and the trace says so …
+    expect(compositeFailures(release).length).toBeGreaterThan(0)
+    // … while the opacity fade never reports a failure.
+    expect(compositeFailures(fade)).toEqual([])
+    expect(held(), 'the hero portrait request was held').toBeGreaterThan(0)
+  },
+)
 
 test('the hero enters as the loader lifts and settles with no leftover styles', async ({
   page,
