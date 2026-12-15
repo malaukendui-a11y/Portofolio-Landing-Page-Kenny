@@ -6,6 +6,8 @@ const tone: Record<ProjectStatus, string> = {
   'in-development': 'border-fg-muted text-fg-muted',
   'in-design': 'border-fg-muted text-fg-muted',
   planned: 'border-fg-muted text-fg-muted',
+  // v1.2: the same quiet tone as `planned`.
+  paused: 'border-fg-muted text-fg-muted',
   completed: 'border-fg text-fg',
 }
 

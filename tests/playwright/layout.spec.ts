@@ -171,7 +171,8 @@ test('Download CV links the PDF from the nav, the menu, Intro and Reach Out', as
   request,
   viewport,
 }) => {
-  expect(site.cvUrl).toMatch(/^\/cv\/.+-id\.pdf$/)
+  // v1.2: the owner's general CV of December 2026.
+  expect(site.cvUrl).toBe('/cv/kenny-cv-2026-12-id.pdf')
   expect(site.cvLang).toBe('id')
   const cv = site.cvUrl!
   const expectCv = async (link: Locator) => {
@@ -220,8 +221,53 @@ test('Download CV links the PDF from the nav, the menu, Intro and Reach Out', as
   const body = await response.body()
   expect(body.subarray(0, 5).toString('latin1')).toBe('%PDF-')
   expect(body.length, 'CV ≤ 500 KB').toBeLessThanOrEqual(500 * 1024)
-  // The English CV of M4b is no longer served.
-  expect((await request.get('/cv/kenny-cv-2026-11-en.pdf')).status()).toBe(404)
+  // Earlier CVs are no longer served: the English one of M4b and the Indonesian one of v1.1; and
+  // there is no English CV of v1.2.
+  for (const old of [
+    '/cv/kenny-cv-2026-11-en.pdf',
+    '/cv/kenny-cv-2026-11-id.pdf',
+    '/cv/kenny-cv-2026-12-en.pdf',
+  ]) {
+    expect((await request.get(old)).status(), old).toBe(404)
+  }
+})
+
+// TC-141 (v1.2, PRD F-11): the hero badge says "available now" with no month after it (a month read
+// as a stale date), on one line, in both languages; Reach Out names the work arrangements.
+test('the availability badge has no month and the location names the work arrangements', async ({
+  page,
+}) => {
+  expect(site.availability.since).toBeNull()
+  await page.goto('/')
+  for (const copy of [en, id]) {
+    if (copy === id) {
+      await selectLang(page, 'ID')
+      await expect(page.locator('html')).toHaveAttribute('lang', 'id')
+    }
+    const badge = page.locator('#top p').filter({ has: page.locator('span.bg-success') })
+    await expect(badge).toHaveCount(1)
+    await expect(badge).toHaveText(copy.hero.availability)
+    await expect(badge).toBeVisible()
+    // One line: every client rect of the badge's text (not the dot) shares one top.
+    const tops = await badge.evaluate((p) => {
+      const rects = [...p.childNodes]
+        .filter((node) => node.nodeType === Node.TEXT_NODE)
+        .flatMap((node) => {
+          const range = document.createRange()
+          range.selectNodeContents(node)
+          return [...range.getClientRects()]
+        })
+      return [...new Set(rects.map((rect) => Math.round(rect.top)))]
+    })
+    expect(tops, `${copy.hero.availability}: one line`).toHaveLength(1)
+
+    const location = page.locator('#contact').getByText(copy.reachOut.location.value, {
+      exact: true,
+    })
+    await expect(location).toHaveCount(1)
+  }
+  expect(en.reachOut.location.value).toContain('shift work')
+  expect(id.reachOut.location.value).toContain('kerja shift')
 })
 
 // TC-102 (PRD §3.3 "contact CTA visible without scrolling", DESIGN §4.2): on a first visit, once

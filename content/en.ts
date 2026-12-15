@@ -26,7 +26,7 @@ const en = {
   hero: {
     name: 'Ananda Kenny',
     roles: ['Junior QA Engineer', 'Junior Software Engineer'],
-    availability: 'Open to work',
+    availability: 'Open to work · available now',
     socials: { linkedin: 'LinkedIn', github: 'GitHub', whatsapp: 'WhatsApp' },
     scrollCue: 'Intro',
     portraitAlt: 'Ananda Kenny in a dark suit and tie, looking at the camera',
@@ -41,7 +41,7 @@ const en = {
       { text: '.' },
     ],
     paragraph:
-      'Bachelor of Information Systems, Universitas Gunadarma (GPA 3.43, January 2026), and QA Tester on Kopra by Mandiri. I build real products with AI agents such as Claude Code and Codex, then review and test every change. PintuKos has 2,000+ unit tests; this site has 180+ automated tests that run in Chromium, Firefox and WebKit on every pull request.',
+      'Bachelor of Information Systems, Universitas Gunadarma (GPA 3.43, January 2026), and QA Tester on Kopra by Mandiri. I build real products with AI agents such as Claude Code and Codex, then review and test every change. PintuKos has 1,800+ unit tests; this site has 180+ automated tests on every pull request, 160+ of them in Chromium, Firefox and WebKit.',
     seeWork: 'See my work',
     downloadCv: 'Download CV (Indonesian)',
   },
@@ -126,6 +126,7 @@ const en = {
       'in-development': 'In development',
       'in-design': 'In design',
       planned: 'Planned',
+      paused: 'Paused',
       completed: 'Research',
     },
     cta: {
@@ -147,7 +148,7 @@ const en = {
       portfolio: {
         title: 'This portfolio',
         description:
-          'The site you’re on: a bilingual portfolio with a 3D glass lens, built with Claude Code, with every pull request reviewed before merge. Every change passes 180+ automated tests in Chromium, Firefox and WebKit, Lighthouse checks and my own manual QA on an iPhone and an Android phone.',
+          'The site you’re on: a bilingual portfolio with a 3D glass lens, built with Claude Code, with every pull request reviewed before merge. Every change passes 180+ automated tests (160+ of them in Chromium, Firefox and WebKit), Lighthouse checks and my own manual QA on an iPhone and an Android phone.',
         role: 'Developer & QA (AI-assisted)',
       },
       'trading-compass': {
@@ -182,7 +183,7 @@ const en = {
     statement:
       'On Kopra by Mandiri I tested a wholesale banking platform through UAT and regression cycles: about 250 test cases and 20 defects logged in Jira.',
     paragraph:
-      'Kopra artifacts are confidential, so the evidence here comes from my own product, PintuKos: 2,000+ unit tests, 45 Playwright end-to-end runs across 14 flows with axe audits, 693 database checks and an 85-step UAT.',
+      'Kopra artifacts are confidential, so the evidence here comes from my own product, PintuKos: 1,800+ unit tests, 39 Playwright end-to-end tests covering 14 flows plus an axe accessibility suite, and an 85-step UAT.',
     artifacts: {
       'ci-run': {
         title: 'CI run — main flows',
@@ -192,7 +193,7 @@ const en = {
       'e2e-report': {
         title: 'E2E report — 45 passed',
         caption:
-          'Playwright: 45 runs across 14 flows on phone and laptop viewports, accessibility scans included',
+          'Playwright: 39 tests, 14 flows plus an accessibility suite, on phone and laptop viewports (45 runs)',
       },
       'uat-sheet': {
         title: 'UAT sheet — 85 steps',
@@ -328,8 +329,10 @@ const en = {
       label: 'WhatsApp',
       prefill: 'Hi Kenny, I found your portfolio and I’d like to talk about ',
     },
-    location: { label: 'Location', value: 'East Jakarta, Indonesia · on-site, hybrid or remote' },
-    availability: 'Open to work',
+    location: {
+      label: 'Location',
+      value: 'East Jakarta, Indonesia · on-site, hybrid, remote or shift work',
+    },
     ctas: { email: 'Email me', cv: 'Download CV (Indonesian)', whatsapp: 'Chat on WhatsApp' },
     socialsLabel: 'Elsewhere',
     backToTop: 'Back to top',

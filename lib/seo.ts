@@ -6,10 +6,9 @@ import en from '@/content/en'
 import { site } from '@/content/site'
 
 /**
- * Canonical origin. `NEXT_PUBLIC_SITE_URL` replaces the default at build time, which is how the site
- * moves to a custom domain without a code change (launched on vercel.app in M5; the domain comes
- * later, PRD §12.8). `||` (not `??`): an empty variable falls back instead of making `new URL('')`
- * throw.
+ * Canonical origin: `site.url`, the custom domain since v1.2 (PRD §12.8). `NEXT_PUBLIC_SITE_URL`
+ * replaces it at build time when set, so the origin can change without a code change. `||` (not
+ * `??`): an empty variable falls back instead of making `new URL('')` throw.
  */
 export const siteUrl = new URL(process.env.NEXT_PUBLIC_SITE_URL || site.url)
 

@@ -1,8 +1,8 @@
 // v1.1 content refresh (the owner's copy deck, 26 Nov 2026; docs/QA-PLAN.md TC-118 onwards):
 // TC-118 (junior roles and per-language title), TC-119 (intro accents), TC-120 (services items),
-// TC-121 (QA evidence statement and the database checks), TC-122 (footer credit), TC-124 (this
-// portfolio's card), TC-125 (the PintuKos and Malau sentences), TC-128 (the test count, no PR
-// count).
+// TC-121 (QA evidence statement and, since v1.2, the recounted PintuKos numbers), TC-122 (footer
+// credit), TC-124 (this portfolio's card), TC-125 (the PintuKos and Malau sentences), TC-128 (the
+// test count, no PR count; since v1.2 also the three-engine count).
 // Literals here are the owner's approved strings: a silent copy change fails these tests.
 import { readFileSync } from 'node:fs'
 import { expect, test } from './fixtures'
@@ -94,10 +94,34 @@ test('the service cards list the owner’s items', async ({ page }) => {
   }
 })
 
-// TC-121: the Kopra statement with the owner's numbers, and the PintuKos database checks.
-test('the QA evidence states the Kopra numbers and the database checks', async ({ page }) => {
-  expect(en.qa.paragraph).toContain('693 database checks')
-  expect(id.qa.paragraph).toContain('693 cek database')
+// TC-121: the Kopra statement with the owner's numbers, and the PintuKos numbers as recounted in v1.2
+// (DECISIONS 2026-12-15): 1,800+ unit tests (1,890 listed), 39 end-to-end tests (45 runs), no
+// database-check count.
+test('the QA evidence states the Kopra numbers and the recounted PintuKos tests', async ({
+  page,
+}) => {
+  expect(en.qa.paragraph).toContain('1,800+ unit tests')
+  expect(en.qa.paragraph).toContain('39 Playwright end-to-end tests covering 14 flows')
+  expect(id.qa.paragraph).toContain('1.800+ unit test')
+  expect(id.qa.paragraph).toContain('39 uji end-to-end Playwright untuk 14 alur')
+  // 45 is the run count: only the report tile (title and caption) may name it, as runs.
+  expect(en.qa.artifacts['e2e-report'].caption).toContain('39 tests')
+  expect(en.qa.artifacts['e2e-report'].caption).toContain('(45 runs)')
+  expect(id.qa.artifacts['e2e-report'].caption).toContain('39 uji')
+  expect(id.qa.artifacts['e2e-report'].caption).toContain('(45 kali jalan)')
+  for (const { copy } of languages) {
+    const text = [
+      copy.qa.paragraph,
+      copy.intro.paragraph,
+      copy.projects.items.portfolio.description,
+    ]
+    for (const value of text) {
+      expect(value).not.toContain('693')
+      expect(value).not.toMatch(/2[,.]000\+/)
+      expect(value).not.toMatch(/\b45\b/)
+      expect(value).not.toMatch(/runs across|jalan uji/)
+    }
+  }
   await page.goto('/')
   for (const { copy, toggle } of languages) {
     if (copy === id) {
@@ -237,6 +261,13 @@ test('the intro and the portfolio card state the test count, not a PR count', as
       await expect(text).toHaveCount(1)
       const content = (await text.textContent()) ?? ''
       expect(content).toContain('180+')
+      // v1.2: the three-engine share is its own number (165 of 196 at the recount), never implied
+      // for all of them.
+      expect(content).toContain('160+')
+      expect(content).not.toMatch(
+        /180\+ (?:automated tests|uji otomatis) (?:that run |yang berjalan )?(?:in|di) Chromium/,
+      )
+      expect(content).not.toMatch(/2[,.]000\+/)
       expect(content).not.toContain('600+')
       expect(content).not.toMatch(prCount)
     }

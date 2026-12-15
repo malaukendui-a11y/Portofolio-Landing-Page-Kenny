@@ -206,7 +206,6 @@ export interface Copy {
     email: { label: string; copy: string; copied: string }
     whatsapp: { label: string; prefill: string }
     location: { label: string; value: string }
-    availability: string
     /** `cv` labels the Download CV pill, shown only while `site.cvUrl` is set (PRD F-09). */
     ctas: { email: string; cv: string; whatsapp: string }
     socialsLabel: string

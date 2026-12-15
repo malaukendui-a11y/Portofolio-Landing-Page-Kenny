@@ -14,8 +14,9 @@ export type ProjectId =
   | 'kos-kontrakan-landing'
   | 'crypto-research'
 
+/** `paused` (v1.2): work stopped for now; previews like `in-development`, GitHub per rule 2. */
 export type ProjectStatus =
-  'live' | 'in-qa' | 'in-development' | 'in-design' | 'planned' | 'completed'
+  'live' | 'in-qa' | 'in-development' | 'in-design' | 'planned' | 'paused' | 'completed'
 
 export interface ProjectImage {
   /** Path under /public, e.g. /images/projects/pintukos-01-overview.webp */
@@ -182,7 +183,8 @@ export const projects: readonly Project[] = [
   {
     id: 'trading-compass',
     kind: 'product',
-    status: 'in-qa',
+    // Paused until 2027 and no longer on the owner's CV (v1.2); it was "In QA".
+    status: 'paused',
     year: '2026',
     liveUrl: null,
     repoUrl: 'https://github.com/malaukendui-a11y/Trading-Journal-X1',
@@ -273,6 +275,7 @@ export function ctasFor(project: Project): ProjectCta[] {
       break
     case 'in-qa':
     case 'in-development':
+    case 'paused':
       if (hasImages) ctas.push({ kind: 'preview', primary: true })
       break
     case 'in-design':

@@ -2,7 +2,7 @@
 
 Single-page, bilingual (EN / ID) portfolio of Ananda Kenny, Software Engineer with a QA foundation,
 built with Next.js 16, TypeScript, Tailwind CSS v4, GSAP and one lazy-loaded React Three Fiber glass
-lens in the hero. Live at https://portofolio-landing-page-kenny.vercel.app. Scope lives in
+lens in the hero. Live at https://anandakenny.my.id. Scope lives in
 `docs/PRD.md`, visuals in `docs/DESIGN.md`, engineering rules in `CLAUDE.md`, decisions in
 `docs/DECISIONS.md` and the test plan in `docs/QA-PLAN.md`.
 
