@@ -16,11 +16,15 @@ env:
 # Firefox, desktop WebKit and mobile WebKit, each on its own runner. Since runner image
 # ubuntu-26.04 20261129 the WebKit tests that need frames or media (loader key exit, polaroid and
 # stack pause/play, cover video) failed when the three cross-browser projects shared one runner.
-# Every job installs and builds by itself, so none waits for another.
+# Every job installs and builds by itself, so none waits for another. Chromium and WebKit are
+# pinned to ubuntu-24.04; Firefox stays on ubuntu-latest as the early warning for new images.
+# When to move back: docs/DECISIONS.md 2026-12-15.
 jobs:
   verify:
     name: Lint · build · Chromium · Lighthouse
-    runs-on: ubuntu-latest
+    # On ubuntu-24.04: on ubuntu-latest (26.04 20261129) the loader's compositor test (TC-025) was
+    # flaky in runs #57 and #58 and failed in #59; it passed in every run on the earlier 26.04 image.
+    runs-on: ubuntu-24.04
     # M3: the 3D tests and the longer Lighthouse window add ~6 min; one run spent 11.5 min
     # installing Chromium's system packages alone.
     timeout-minutes: 35
