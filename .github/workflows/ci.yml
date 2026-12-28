@@ -66,6 +66,23 @@ jobs:
       - name: Playwright (Chromium) 3D
         run: pnpm exec playwright test --project=desktop-3d --no-deps --output=test-results/3d
 
+      # One throwaway desktop run (2026-12-28, docs/DECISIONS.md): Lighthouse uses the runner's own
+      # Chrome, which nothing has started yet, and a cold first run failed the gate four times (#33,
+      # #34, #64, #70) while the second passed. Same config, flags and Xvfb as the measured runs;
+      # `collect` asserts nothing. It runs in the runner's temp folder because lhci always writes to
+      # .lighthouseci in the current folder: the measured reports, the 3D check and the artifact never
+      # see it. If it fails, the measured runs still decide. Its last two lines (score, port 3000 free)
+      # print only if it succeeded: continue-on-error shows the step green either way.
+      - name: Lighthouse warm-up (desktop, not measured)
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/lhci-warmup"
+          cd "$RUNNER_TEMP/lhci-warmup"
+          xvfb-run --auto-servernum "$GITHUB_WORKSPACE/node_modules/.bin/lhci" collect --config="$GITHUB_WORKSPACE/lighthouserc.cjs" --headful --numberOfRuns=1 --startServerCommand="pnpm --dir $GITHUB_WORKSPACE start"
+          node -e 'const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); console.log("Warm-up (not measured): perf " + r.categories.performance.score + " · TBT " + Math.round(r.audits["total-blocking-time"].numericValue) + " ms")' .lighthouseci/lhr-*.json
+          timeout 10 bash -c 'while ss -ltnH "sport = :3000" | grep -q .; do sleep 0.2; done'
+          echo "Warm-up server stopped: port 3000 is free"
+
       # Headful Chrome under Xvfb: new-headless Chrome takes its pointer from the machine's input
       # devices, and the runner has none, so the 3D gate (fine pointer) would keep the lens off.
       # Xvfb's virtual pointer is a mouse.
