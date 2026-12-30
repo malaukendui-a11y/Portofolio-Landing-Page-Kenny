@@ -2,6 +2,8 @@
 // site under the Content-Security-Policy with no violation and no console error (every browser
 // project), TC-100 the same walk with the 3D lens, which must still reach `ready` and hand the
 // name over in phase. The header literal comes from lib/security-headers.ts, as next.config.ts does.
+// TC-144 reads the CI workflow file: token permissions, checkout credentials, pinned actions.
+import { readFileSync } from 'node:fs'
 import type { ConsoleMessage, Locator, Page } from '@playwright/test'
 import { expect, test, type WebGL2Support } from './fixtures'
 import id from '../../content/id'
@@ -51,6 +53,28 @@ test('every kind of response carries the CSP and the security headers', async ({
     expect(headers['permissions-policy'], path).toBe(PERMISSIONS_POLICY)
     expect(headers['x-frame-options'], path).toBe('DENY')
   }
+})
+
+// TC-144: the CI workflow runs with a read-only token, keeps no credentials in the checkout, and
+// takes every action from outside `actions/*` at a full commit SHA. Read as text, like TC-097.
+test('the CI workflow is read-only, stores no credentials and pins its actions', () => {
+  test.skip(test.info().project.name !== 'desktop', 'no browser involved')
+  const ci = readFileSync('.github/workflows/ci.yml', 'utf8')
+
+  // One `permissions` key, at the top level: a job-level one would override it.
+  expect(ci.match(/^.*\bpermissions:.*$/gm)).toEqual(['permissions:'])
+  expect(ci.match(/^permissions:\n((?:[ \t]+.*\n|\n)*)/m)?.[1].trim()).toBe('contents: read')
+
+  const steps = ci.split(/^ +- /m).slice(1)
+  const checkouts = steps.filter((step) => step.startsWith('uses: actions/checkout@'))
+  expect(checkouts.length).toBe(ci.match(/actions\/checkout@/g)?.length)
+  expect(checkouts.length).toBeGreaterThan(0)
+  for (const step of checkouts) expect(step).toMatch(/^ +persist-credentials: false$/m)
+
+  const actions = [...ci.matchAll(/^[ -]*uses:\s*(\S+)/gm)].map((match) => match[1])
+  const thirdParty = actions.filter((action) => !action.startsWith('actions/'))
+  expect(thirdParty.length).toBeGreaterThan(0)
+  for (const action of thirdParty) expect(action).toMatch(/^[\w./-]+@[0-9a-f]{40}$/)
 })
 
 type Logged = { text: string; url: string }
