@@ -14,6 +14,7 @@ import { stackRows, stackTools, toolsInRow } from '../../content/stack'
 import { stackIcons } from '../../content/stack-icons'
 import type { Copy } from '../../content/types'
 import { graphLayout } from '../../lib/stackGraph'
+import { svgMarkupProblem } from '../../scripts/svg-markup.mjs'
 import { hasNoHorizontalOverflow, revealAll, selectLang } from './helpers'
 
 const languages = [
@@ -384,7 +385,8 @@ test('the stack section has no third-party requests and no axe violations', asyn
 })
 
 // TC-135: the generated logo module matches content/stack.ts, every logo says where it came from and
-// under which licence, and the contribution snapshot passes the export script's own rules.
+// under which licence, its markup passes the export script's allow-list (scripts/svg-markup.mjs), and
+// the contribution snapshot passes the export script's own rules.
 test('the stack data is complete and the snapshot is consistent', () => {
   test.skip(test.info().project.name !== 'desktop', 'data only: one run is enough')
   expect(Object.keys(stackIcons)).toEqual(stackTools.map((tool) => tool.id))
@@ -392,11 +394,31 @@ test('the stack data is complete and the snapshot is consistent', () => {
   for (const tool of stackTools) {
     const icon = stackIcons[tool.id]
     expect(icon.viewBox, tool.id).toMatch(/^-?\d+(\.\d+)? -?\d+(\.\d+)? \d+(\.\d+)? \d+(\.\d+)?$/)
-    expect(icon.body, tool.id).toMatch(/^<(path|rect|g|circle)\b/)
-    expect(icon.body, tool.id).not.toMatch(/<script|<foreignObject|<image|\bon\w+=|href=/i)
+    expect(svgMarkupProblem(icon.body), tool.id).toBeNull()
     expect(icon.source.length, tool.id).toBeGreaterThan(0)
     expect(['CC0-1.0', 'CC-BY-3.0', 'MIT', 'own work'], tool.id).toContain(icon.license)
   }
+  // The allow-list refuses anything else, each for its own reason.
+  for (const [markup, reason] of [
+    ['<path onload ="x"/>', /unexpected markup/],
+    ['<path onload="x"/>', /attribute "onload"/],
+    ['<svg:script>x</svg:script>', /element "svg:script"/],
+    ['<use href="#a"/>', /element "use"/],
+    ['<path style="x"/>', /attribute "style"/],
+    ['<path xlink:href="#a"/>', /attribute "xlink:href"/],
+    ['<path fill="URL(#a)"/>', /forbidden value/],
+    ['<path fill="&#117;rl(#a)"/>', /forbidden value/],
+    ['<path fill="\\75rl(#a)"/>', /forbidden value/],
+    ['<path d="javascript:x"/>', /forbidden value/],
+    ['<path d="<g>"/>', /forbidden value/],
+    ['<g>x</g>', /unexpected markup/],
+    ['<path d="M0 0"/><!-- x -->', /unexpected markup/],
+    ['<g><path d="M0 0"/>', /not closed/],
+    ['</g>', /unexpected <\/g>/],
+    ['', /no markup/],
+  ] as const)
+    expect(svgMarkupProblem(markup), markup).toMatch(reason)
+  expect(svgMarkupProblem('<g fill="none"><path d="M0 0h1"/></g>')).toBeNull()
   expect(stackIcons['google-stitch'].license).toBe('own work')
   // Simple Icons is CC0 as a package, but these two logos keep their own licence; both are credited in
   // THIRD_PARTY_NOTICES.md (Git: CC BY 3.0, Jason Long; JavaScript: MIT).
