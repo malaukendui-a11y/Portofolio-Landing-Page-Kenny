@@ -229,7 +229,7 @@ export const projects: readonly Project[] = [
     liveUrl: null,
     repoUrl: null,
     repoPublic: false,
-    pdfUrl: '/papers/big-data-altcoin-analysis-2024.pdf',
+    pdfUrl: '/papers/big-data-altcoin-analysis-2024-public.pdf',
     stack: ['Big data', 'Time-series analysis', 'Cryptocurrency markets'],
     images: [],
   },
