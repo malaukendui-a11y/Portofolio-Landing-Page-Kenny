@@ -2,6 +2,7 @@
 // from the owner's data), TC-090 (the PintuKos lightbox in both languages). M4b batch 2:
 // TC-094 (the PintuKos invite-only app link), TC-096 (the owner's work title and thesis year),
 // TC-097 (one Node major for the laptop, CI and Vercel).
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
@@ -355,8 +356,8 @@ test('one Node major in package.json engines, CI and this machine', () => {
 // TC-096 (M4b batch 2): the owner's corrections from his CV answers, pinned as literals (TC-082
 // reads the title from the copy, so it cannot catch a wrong string): the Bank Mandiri work title,
 // and the research card. Since v1.1 content the research card is a 2024 scientific paper
-// (Penulisan Ilmiah, defended 21 Aug 2024), not a thesis: year 2024, role "Author", and the PDF
-// renamed to match; the old name answers 404.
+// (Penulisan Ilmiah, defended 21 Aug 2024), not a thesis: year 2024, role "Author". The PDF is the
+// public edition, pinned by its SHA-256; both earlier paths answer 404.
 test('the work title and the research paper follow the owner’s CV', async ({ page, request }) => {
   const titles = {
     en: 'QA Tester (Manual Testing) — Project Kopra by Mandiri',
@@ -387,12 +388,19 @@ test('the work title and the research paper follow the owner’s CV', async ({ p
     )
     await expect(paper.getByRole('link', { name: copy.projects.cta.readPaper })).toHaveAttribute(
       'href',
-      '/papers/big-data-altcoin-analysis-2024.pdf',
+      '/papers/big-data-altcoin-analysis-2024-public.pdf',
     )
   }
-  const pdf = await request.get('/papers/big-data-altcoin-analysis-2024.pdf')
+  const pdf = await request.get('/papers/big-data-altcoin-analysis-2024-public.pdf')
   expect(pdf.status()).toBe(200)
   expect(pdf.headers()['content-type']).toBe('application/pdf')
-  expect((await pdf.body()).subarray(0, 5).toString('latin1')).toBe('%PDF-')
-  expect((await request.get('/papers/big-data-altcoin-analysis-2025.pdf')).status()).toBe(404)
+  expect(
+    createHash('sha256')
+      .update(await pdf.body())
+      .digest('hex'),
+  ).toBe('33cfcd49bf4aa33f60c048c9894d5cd9ee16db63bf730d18918191e08348d8fc')
+  for (const year of ['2024', '2025']) {
+    const earlier = `/papers/big-data-altcoin-analysis-${year}.pdf`
+    expect((await request.get(earlier)).status(), earlier).toBe(404)
+  }
 })
