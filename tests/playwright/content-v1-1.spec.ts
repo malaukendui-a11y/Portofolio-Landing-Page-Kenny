@@ -261,9 +261,11 @@ test('the intro and the portfolio card state the test count, not a PR count', as
       await expect(text).toHaveCount(1)
       const content = (await text.textContent()) ?? ''
       expect(content).toContain('180+')
-      // v1.2: the three-engine share is its own number (165 of 196 at the recount), never implied
-      // for all of them.
-      expect(content).toContain('160+')
+      // The three-engine share is its own number, never implied for all of them. It counts tests
+      // that ran in Chromium, Firefox and WebKit in a full `pnpm test` (145 of 199 on 17ca31f), not
+      // tests that `--list` shows there: some skip themselves (DECISIONS 2026-12-31).
+      expect(content).toContain('140+')
+      expect(content).not.toContain('160+')
       expect(content).not.toMatch(
         /180\+ (?:automated tests|uji otomatis) (?:that run |yang berjalan )?(?:in|di) Chromium/,
       )
